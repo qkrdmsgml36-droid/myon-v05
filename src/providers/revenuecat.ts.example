@@ -1,0 +1,110 @@
+/**
+ * RevenueCat adapter — STORE BUILD ONLY.
+ *
+ * This file has the `.example` extension on purpose: TypeScript and Metro ignore it,
+ * so the Expo Go bundle never imports `react-native-purchases`.
+ *
+ * Turn it on:
+ *   npx expo install react-native-purchases
+ *   cp src/providers/revenuecat.ts.example src/providers/revenuecat.ts
+ *   put your key in src/monetization.config.ts -> revenueCatApiKey
+ *   in src/providers/storeAdapters.ts:
+ *       import { RevenueCatPurchases } from './revenuecat';
+ *       export function createStorePurchases(lang) { return new RevenueCatPurchases(lang); }
+ *   restart with a development build (EAS) — RevenueCat does not run in Expo Go.
+ *
+ * Dashboard setup (design §5-6):
+ *   Entitlement "pro"; Offering "default" with packages $rc_annual (7-day trial),
+ *   $rc_monthly, $rc_weekly; products myon_weekly_499 / myon_monthly_999 /
+ *   myon_annual_3999 created in App Store Connect and Play Console first.
+ */
+import Purchases, { LOG_LEVEL, type PurchasesPackage } from 'react-native-purchases';
+import { Platform } from 'react-native';
+import { MONETIZATION_CONFIG } from '../monetization.config';
+import type { Entitlement, Plan, PlanId, PurchasesAdapter } from '../monetization';
+import type { Lang } from '../i18n';
+import { plansFor } from '../monetization';
+
+function packageFor(packages: PurchasesPackage[], id: PlanId): PurchasesPackage | undefined {
+  const pkgId = id === 'annual' ? '$rc_annual' : id === 'monthly' ? '$rc_monthly' : '$rc_weekly';
+  return (
+    packages.find((p) => p.identifier === pkgId) ??
+    packages.find((p) => p.product.identifier === MONETIZATION_CONFIG.productIds[id])
+  );
+}
+
+export class RevenueCatPurchases implements PurchasesAdapter {
+  readonly kind = 'store' as const;
+  private lang: Lang;
+
+  constructor(lang: Lang) {
+    this.lang = lang;
+  }
+
+  async init(): Promise<void> {
+    if (!MONETIZATION_CONFIG.revenueCatApiKey) return;
+    Purchases.setLogLevel(__DEV__ ? LOG_LEVEL.DEBUG : LOG_LEVEL.ERROR);
+    Purchases.configure({ apiKey: MONETIZATION_CONFIG.revenueCatApiKey });
+  }
+
+  private async current(): Promise<Entitlement | null> {
+    const info = await Purchases.getCustomerInfo();
+    const ent = info.entitlements.active[MONETIZATION_CONFIG.entitlementId];
+    if (!ent) return null;
+    return {
+      isPro: true,
+      planId: (ent.productIdentifier?.includes('annual')
+        ? 'annual'
+        : ent.productIdentifier?.includes('monthly')
+          ? 'monthly'
+          : 'weekly') as PlanId,
+      trialEndsAt: ent.periodType === 'TRIAL' ? ent.expirationDate?.slice(0, 10) ?? null : null,
+      expiresAt: ent.expirationDate ?? null,
+      source: 'store',
+      simulated: false,
+    };
+  }
+
+  async getEntitlement(): Promise<Entitlement | null> {
+    return this.current();
+  }
+
+  async purchase(id: PlanId): Promise<Entitlement> {
+    const offerings = await Purchases.getOfferings();
+    const offering = offerings.all[MONETIZATION_CONFIG.offeringId] ?? offerings.current;
+    if (!offering) throw new Error('Offering not found');
+    const pkg = packageFor(offering.availablePackages, id);
+    if (!pkg) throw new Error('Package not found');
+    const { customerInfo } = await Purchases.purchasePackage(pkg);
+    const ent = customerInfo.entitlements.active[MONETIZATION_CONFIG.entitlementId];
+    if (!ent) throw new Error('Entitlement inactive');
+    return {
+      isPro: true,
+      planId: id,
+      trialEndsAt: ent.periodType === 'TRIAL' ? ent.expirationDate?.slice(0, 10) ?? null : null,
+      expiresAt: ent.expirationDate ?? null,
+      source: 'store',
+      simulated: false,
+    };
+  }
+
+  async restore(): Promise<Entitlement | null> {
+    const info = await Purchases.restorePurchases();
+    return info.entitlements.active[MONETIZATION_CONFIG.entitlementId] ? this.current() : null;
+  }
+
+  async getPlans(lang: Lang): Promise<Plan[] | null> {
+    const offerings = await Purchases.getOfferings();
+    const offering = offerings.all[MONETIZATION_CONFIG.offeringId] ?? offerings.current;
+    if (!offering) return null;
+    return plansFor(lang).map((plan) => {
+      const pkg = packageFor(offering.availablePackages, plan.id);
+      if (!pkg) return plan;
+      return {
+        ...plan,
+        amount: pkg.product.price,
+        currency: (Platform.OS === 'ios' ? plan.currency : plan.currency) as 'USD' | 'KRW',
+      };
+    });
+  }
+}

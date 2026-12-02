@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "MYON: Midlife Daily Care",
+    "slug": "myon",
+    "scheme": "myon",
+    "version": "0.5.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "plugins": [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "sounds": []
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "MYON uses your photos so you can keep your daily look. / 데일리룩 사진을 남기기 위해 사진 접근 권한이 필요합니다.",
+          "cameraPermission": "MYON uses the camera to take today's look photo. / 오늘의 데일리룩을 촬영하기 위해 카메라 권한이 필요합니다.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-localization"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.myoncare.app",
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
+      }
+    },
+    "android": {
+      "package": "com.myoncare.app",
+      "permissions": [
+        "POST_NOTIFICATIONS",
+        "CAMERA"
+      ],
+      "edgeToEdgeEnabled": true
+    },
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "myon": {
+        "localeDefault": "en",
+        "homepage": "https://myoncare.app"
+      }
+    }
+  }
+}

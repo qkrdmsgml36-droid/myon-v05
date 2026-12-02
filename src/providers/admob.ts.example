@@ -1,0 +1,72 @@
+/**
+ * AdMob adapter — STORE BUILD ONLY.
+ *
+ * `.example` on purpose: keeps `react-native-google-mobile-ads` out of the Expo Go
+ * bundle. Turn it on with:
+ *   npx expo install react-native-google-mobile-ads
+ *   cp src/providers/admob.ts.example src/providers/admob.ts
+ *   fill in the app id + unit ids in src/monetization.config.ts (and app.json plugin)
+ *   in src/providers/storeAdapters.ts return `new AdmobAdapter()` from createStoreAds()
+ *
+ * Policy that this adapter must keep (design §5-5, Apple 5.1.3):
+ *  - banners only on Home / Log / Daily — never Care, breathing, emergency, paywall
+ *  - no health data in targeting: requestNonPersonalizedAdsOnly
+ *  - no app-open ad
+ */
+import mobileAds, {
+  AdEventType,
+  BannerAd,
+  BannerAdSize,
+  InterstitialAd,
+  TestIds,
+} from 'react-native-google-mobile-ads';
+import type { ComponentType } from 'react';
+import { MONETIZATION_CONFIG } from '../monetization.config';
+import type { AdPlacement, AdsAdapter } from '../monetization';
+
+function unit(placement: AdPlacement): string {
+  const cfg = MONETIZATION_CONFIG.ads;
+  const real =
+    placement === 'home' ? cfg.units.homeBanner : placement === 'log' ? cfg.units.logBanner : cfg.units.dailyBanner;
+  if (cfg.useTestUnits || !real) return TestIds.BANNER;
+  return real;
+}
+
+function Banner({ placement }: { placement: AdPlacement }) {
+  return (
+    <BannerAd
+      unitId={unit(placement)}
+      size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
+      requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+    />
+  );
+}
+
+let interstitial: InterstitialAd | null = null;
+
+export class AdmobAdapter implements AdsAdapter {
+  async init(): Promise<void> {
+    await mobileAds().initialize();
+    const id =
+      MONETIZATION_CONFIG.ads.useTestUnits
+        ? TestIds.INTERSTITIAL
+        : MONETIZATION_CONFIG.ads.units.saveInterstitial;
+    if (!id) return;
+    interstitial = InterstitialAd.createForAdRequest(id, {
+      requestNonPersonalizedAdsOnly: true,
+    });
+    interstitial.addAdEventListener(AdEventType.LOADED, () => {});
+    interstitial.load();
+  }
+
+  bannerFor(placement: AdPlacement): ComponentType<{ style?: unknown }> {
+    const C = () => <Banner placement={placement} />;
+    return C as ComponentType<{ style?: unknown }>;
+  }
+
+  async showInterstitial(): Promise<void> {
+    if (!interstitial) return;
+    await interstitial.show();
+    interstitial.load();
+  }
+}

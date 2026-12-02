@@ -1,0 +1,113 @@
+# MYON: Midlife Daily Care — v0.5
+
+갱년기·미들라이프 데일리 케어 앱 **마이온**의 v0.5 글로벌·수익형 버전입니다.
+v0.4(`mayon-expo-v03-fashion`)를 복사해 5탭 구조로 다시 세우고, 영어 기본 + 한국어 전환,
+페이월·광고 자리·Pro 잠금을 실제로 동작하도록 구현했습니다.
+
+<br/>
+
+## 1. 실행 (Expo Go)
+
+```bash
+cd myon-v05
+npm install --legacy-peer-deps   # expo-router의 radix-ui peer 경고 회피
+npx expo start                   # QR 코드를 Expo Go로 스캔
+```
+
+- **Expo Go에서 그대로 실행됩니다.** RevenueCat/AdMob 같은 네이티브 모듈은 번들에 들어가지 않습니다
+  (`src/providers/storeAdapters.ts`가 `null`을 돌려주고, 결제는 미리보기 어댑터가 대신합니다).
+- 페이월·플랜·체험·Pro 잠금·광고 자리는 **전부 실제로 동작**합니다. 다만 Expo Go에서는 돈이 나가지 않고
+  배너 자리에는 플레이스홀더가 보입니다.
+- 알림은 Expo Go에서 예약은 되지만 표시가 제한될 수 있습니다. 실기기 개발 빌드에서 최종 확인하세요.
+
+## 2. 구조
+
+```
+app/
+  _layout.tsx          SafeArea + ErrorBoundary + AppProvider
+  index.tsx            5탭 셸 (Home/Care/Log/Daily/Settings)
+src/
+  i18n.ts              en/ko 사전 + 기기 언어 감지 + 응급번호 현지화
+  store.ts             데이터 모델 v2, .bak 안전장치, 마이그레이션 (키 mayon_native_v1 유지)
+  monetization.ts      플랜·엔타이틀먼트·체험·광고 정책 (UI가 닿는 유일한 결제 계층)
+  monetization.config.ts  스토어 키/광고단위 (여기만 채우면 됨)
+  PaywallModal.tsx     주간/월간/연간 + 7일 체험 + 67% 앵커링
+  AdSlot.tsx           Home/Log/Daily 전용 배너 (Care·호흡·응급은 타입에서 차단)
+  report.ts            PDF 건강 요약 · 룩북 내보내기 (Pro)
+  notifications.ts     복약·호흡·체험종료 알림 (양언어)
+  AppProviders.tsx     데이터·언어·Pro 상태·페이월 단일 컨텍스트
+  components/          ui.tsx(카드/버튼/칩/세그먼트), TabBar, ErrorBoundary
+  screens/             HomeScreen, CareScreen, LogScreen, DailyScreen, SettingsScreen
+  providers/           storeAdapters.ts + revenuecat.ts.example + admob.ts.example
+```
+
+## 3. 5탭
+
+| 탭 | 내용 |
+|---|---|
+| **Home** | 인사·날짜, 다음 생리 D-day(참고용), 오늘의 케어 3체크(호흡·복약·안부), 열감/수면/기분 원탭 체크인, 다음 병원 일정, 최근 기록 3개, 오늘의 룩, 무료 배너, 하단 광고 |
+| **Care** | `Breath / Meds / Safety` 세그먼트 — 호흡 타이머(4-7-8·박스·6-0-6), Pro 사운드 팩 잠금 미리보기, 복약 알림(무료 2개 / Pro 무제한·이름 숨김·7일 순응도), 응급 119·112 / 911·988, 안심 연락처(무료 1명) — **광고 없음** |
+| **Log** | 7일/30일/전체 필터, 7일 막대 추이, 8종 기록 추가 시트, 날짜별 타임라인·삭제, Pro PDF 리포트 |
+| **Daily** | 사진 촬영/앨범, 스타일·태그·한마디, 무료 월 10장 / Pro 무제한, 3열 그리드, 룩북 PDF(Pro), 제휴 고지 |
+| **Settings** | 언어 Auto/English/한국어, 구독 상태·복원·관리, Pro 미리보기 토글, JSON 백업/복원, 전체 삭제, 약관·의료 고지, 버전 |
+
+## 4. 무료 vs Pro
+
+| 기능 | Free | Pro |
+|---|---|---|
+| 모든 건강 기록·주기 예측·7일 보기 | 무제한 | 무제한 |
+| 호흡 | 2종 무제한 | 3종 + 사운드 팩 |
+| 복약 | 2개 | 무제한 + 잠금화면 이름 숨김 + 30일 |
+| 안심 연락처 | 1명 | 무제한 |
+| 데일리룩 | 월 10장 | 무제한 + 룩북 PDF |
+| 리포트 | 미리보기 | 12개월 추이 + PDF |
+| 광고 | 배너 | 없음 |
+
+## 5. 가격 (페이월 기본값)
+
+| 플랜 | USD | KRW |
+|---|---|---|
+| 주간 | $4.99 | ₩6,500 |
+| 월간 | $9.99 | ₩12,000 |
+| **연간 + 7일 무료체험** | **$39.99 (67% 절약)** | **₩45,000 (69% 절약)** |
+
+연간이 기본 선택입니다. 주간·월간은 즉시 과금, 체험은 연간에만 붙습니다(Clue 방식).
+실제 스토어 가격이 로드되면 `getPlans()`가 그 가격으로 덮어씁니다.
+
+## 6. 스토어 빌드로 전환 (키만 꽂는 3단계)
+
+1. `src/monetization.config.ts`에 `revenueCatApiKey`, AdMob 앱/광고단위 ID를 채웁니다.
+2. `npx expo install react-native-purchases react-native-google-mobile-ads`
+3. `src/providers/revenuecat.ts.example`, `admob.ts.example`의 안내대로 실제 어댑터를 만들고
+   `src/providers/storeAdapters.ts`에서 반환합니다. EAS 개발 빌드로 실행하세요(Expo Go 불가).
+
+RevenueCat 대시보드: Entitlement `pro`, Offering `default`,
+`$rc_annual`(myon_annual_3999, 7일 체험) / `$rc_monthly` / `$rc_weekly`.
+
+## 7. v0.4에서 고친 버그
+
+1. **데일리룩 날짜** — `saveLook()`이 입력값 `lookDate`를 무시하고 `today()`를 저장하던 문제를
+   `date: lookDate`로 고쳤습니다(이제 과거 날짜 사진도 올바르게 저장).
+2. **데이터 유실 방지** — JSON 파싱 실패 시 초기값으로 덮어쓰던 `load()`를 바꿔,
+   손상 원본을 `mayon_native_v1.corrupt.<시각>`으로 격리하고 `mayon_native_v1.bak`로 복구합니다.
+   사용자에게는 상단 배너로 알립니다.
+3. **제휴 링크 등록 UI 제거** — 일반 사용자 화면에서 운영자용 쿠팡 링크 등록 폼을 완전히 제거했습니다
+   (심사·신뢰 리스크). `affiliateLinks` 필드는 마이그레이션용으로만 남겨 두었습니다.
+
+## 8. 안전 · 개인정보 원칙
+
+- 기록은 기기 AsyncStorage에만 저장됩니다. 계정·서버·클라우드 동기화 없음.
+- 응급 버튼은 전화 앱을 열기만 하며 자동 신고하지 않습니다.
+- 안부 미응답을 위험으로 판정하지 않고 가족에게 자동 전송하지 않습니다(v0.6).
+- 광고는 Home/Log/Daily에만, 건강 데이터 타게팅 없이(비개인화) 노출합니다.
+- 이 앱은 진단·치료·피임 수단이 아닙니다. 주기 예상은 참고용입니다.
+
+## 9. 검증 결과 (2026-12-02)
+
+- `npx tsc --noEmit` → **오류 0건**
+- `npx expo-doctor` → **18/18 통과**
+- `npx expo export --platform ios` → 번들 성공 (2.96 MB hbc)
+- `npx expo export --platform android` → 번들 성공
+- 로직 스모크 테스트 52항목 통과 (마이그레이션·손상복구·날짜버그·i18n·가격·체험)
+- 두 플랫폼 모두 네이티브 모듈 미설치 상태(Expo Go 구성)에서 번들되었습니다. 자세한 기록은
+  `docs/v0.5-verification.md`.
