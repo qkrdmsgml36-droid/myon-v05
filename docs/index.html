@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MYON — Midlife Daily Care</title>
+<meta name="description" content="MYON is a calm daily care app for midlife and cycle changes: symptoms, breathing, medications, safety check-ins and daily looks — stored only on your phone." />
+<meta property="og:title" content="MYON — Midlife Daily Care" />
+<meta property="og:description" content="Small habits that care for you. Private by design: your records stay on your phone." />
+<meta property="og:type" content="website" />
+<style>
+  :root{
+    --bg:#FAF9F5; --card:#FFFFFF; --green:#527C6D; --green-dark:#3F6154;
+    --green-soft:#EAF1E9; --ink:#293C35; --muted:#718078; --line:#E0E7DF;
+    --lav:#F0EBF7; --gold:#B08B4F;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",Roboto,Helvetica,Arial,sans-serif;
+    font-size:16px; line-height:1.7; -webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:960px;margin:0 auto;padding:0 22px}
+  header{background:linear-gradient(165deg,#E9F0E8 0%,#F7F4EC 60%,#FAF9F5 100%)}
+  .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0}
+  .brand{display:flex;align-items:center;gap:10px;color:var(--green);font-weight:800;letter-spacing:.06em;text-decoration:none}
+  .dot{width:30px;height:30px;border-radius:10px;background:var(--green);display:inline-flex;align-items:center;justify-content:center;color:#FAF9F5;font-size:16px;font-weight:800}
+  .brand small{display:block;font-size:10.5px;letter-spacing:.12em;color:var(--muted);font-weight:600}
+  .lang{display:flex;gap:6px}
+  .lang button{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+  .lang button[aria-pressed="true"]{background:var(--green);color:#fff;border-color:var(--green)}
+  .hero{display:grid;grid-template-columns:1.05fr .95fr;gap:34px;align-items:center;padding:26px 0 54px}
+  h1{font-size:40px;line-height:1.16;margin:0 0 14px;letter-spacing:-.02em}
+  h1 span{color:var(--green)}
+  .sub{font-size:17px;color:#4B5B53;margin:0 0 20px;max-width:34em}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 24px}
+  .chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 13px;font-size:13px;color:var(--green-dark);font-weight:600}
+  .cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .btn{display:inline-block;border-radius:14px;padding:13px 20px;font-weight:700;text-decoration:none;font-size:15px}
+  .btn-primary{background:var(--green);color:#fff}
+  .btn-ghost{background:#fff;color:var(--green-dark);border:1px solid var(--line)}
+  .soon{font-size:13px;color:var(--muted);margin-top:12px}
+  .shots{display:flex;gap:10px;justify-content:center}
+  .shots img{width:31%;border-radius:16px;border:1px solid var(--line);box-shadow:0 12px 30px rgba(29,42,36,.08);display:block}
+  main{padding:0 0 60px}
+  section.block{background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px;margin:0 0 16px}
+  h2{font-size:20px;margin:0 0 14px;color:var(--green-dark)}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .item{background:#F8FAF6;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .item b{display:block;font-size:15px;margin-bottom:4px}
+  .item span{font-size:14px;color:#54635B}
+  .promise{background:var(--green-soft);border-color:#D8E6D8}
+  ul{padding-left:20px;margin:0 0 10px}
+  li{margin:0 0 6px}
+  a{color:var(--green);text-decoration:underline;text-underline-offset:2px}
+  table.prices{width:100%;border-collapse:collapse;font-size:14.5px}
+  table.prices th,table.prices td{border:1px solid var(--line);padding:9px 11px;text-align:left}
+  table.prices th{background:#F6F8F4}
+  .ko[hidden],.en[hidden]{display:none}
+  footer{color:var(--muted);font-size:13px;padding:10px 0 46px;text-align:center;border-top:1px solid var(--line)}
+  @media (max-width:760px){
+    .hero{grid-template-columns:1fr;gap:22px;padding:10px 0 34px}
+    h1{font-size:31px}
+    .grid{grid-template-columns:1fr}
+    .shots img{width:30%}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="bar">
+      <a class="brand" href="./index.html"><span class="dot">M</span><span>MYON<small>MIDLIFE DAILY CARE</small></span></a>
+      <div class="lang" role="group" aria-label="Language">
+        <button id="btn-en" aria-pressed="true" onclick="setLang('en')">English</button>
+        <button id="btn-ko" aria-pressed="false" onclick="setLang('ko')">한국어</button>
+      </div>
+    </div>
+
+    <div class="hero en" id="hero-en">
+      <div>
+        <h1>Small habits that<br/><span>care for you</span></h1>
+        <p class="sub">MYON is a calm daily care app for midlife and cycle changes. Log a symptom in one tap, breathe through a hot flash, keep your medications on time — and keep it all on your own phone.</p>
+        <div class="chips">
+          <span class="chip">Cycle &amp; menopause log</span>
+          <span class="chip">Gentle breathing</span>
+          <span class="chip">Meds reminders</span>
+          <span class="chip">Daily look</span>
+          <span class="chip">100% on-device</span>
+        </div>
+        <div class="cta">
+          <a class="btn btn-primary" href="#support">Get in touch</a>
+          <a class="btn btn-ghost" href="./privacy.html">Privacy Policy</a>
+        </div>
+        <p class="soon">Coming soon to the App Store and Google Play (English · 한국어).</p>
+      </div>
+      <div class="shots">
+        <img src="./img/shot-1-home.jpg" alt="MYON home screen" loading="lazy" />
+        <img src="./img/shot-2-breath.jpg" alt="MYON breathing screen" loading="lazy" />
+        <img src="./img/shot-3-daily.jpg" alt="MYON daily look screen" loading="lazy" />
+      </div>
+    </div>
+
+    <div class="hero ko" id="hero-ko" hidden>
+      <div>
+        <h1>나를 돌보는<br/><span>작은 습관</span></h1>
+        <p class="sub">마이온은 갱년기와 주기 변화를 위한 차분한 데일리 케어 앱입니다. 증상은 한 번에 기록하고, 열감에는 천천히 호흡하고, 복약 시간을 놓치지 마세요. 모든 기록은 내 휴대폰 안에만 있습니다.</p>
+        <div class="chips">
+          <span class="chip">주기·갱년기 기록</span>
+          <span class="chip">호흡 타이머</span>
+          <span class="chip">복약 알림</span>
+          <span class="chip">데일리룩</span>
+          <span class="chip">기기 저장 전용</span>
+        </div>
+        <div class="cta">
+          <a class="btn btn-primary" href="#support">문의하기</a>
+          <a class="btn btn-ghost" href="./privacy.html?lang=ko">개인정보 처리방침</a>
+        </div>
+        <p class="soon">앱스토어·구글플레이 출시 준비 중 (English · 한국어).</p>
+      </div>
+      <div class="shots">
+        <img src="./img/shot-1-home.jpg" alt="마이온 홈 화면" loading="lazy" />
+        <img src="./img/shot-2-breath.jpg" alt="마이온 호흡 화면" loading="lazy" />
+        <img src="./img/shot-3-daily.jpg" alt="마이온 데일리룩 화면" loading="lazy" />
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="en" id="body-en">
+    <section class="block">
+      <h2>What MYON does</h2>
+      <div class="grid">
+        <div class="item"><b>Cycle &amp; menopause</b><span>Period dates, hot flashes, sleep, mood, meals, exercise, weight and hospital visits — all in one timeline.</span></div>
+        <div class="item"><b>Gentle breathing &amp; SOS</b><span>4-7-8, box and 6-0-6 breathing with a quiet timer, plus one-tap emergency numbers and a trusted contact.</span></div>
+        <div class="item"><b>Medications</b><span>Reminder times that can hide the medicine name on your lock screen.</span></div>
+        <div class="item"><b>Daily mood &amp; look</b><span>Keep a photo of today’s outfit with style, tags and a line of note.</span></div>
+        <div class="item"><b>Simple insights</b><span>A 7-day chart, a 12-month trend and a PDF report you can bring to your doctor.</span></div>
+        <div class="item"><b>Backup when you decide</b><span>Export a JSON copy or a PDF only when you tap the button. Nothing is uploaded.</span></div>
+      </div>
+    </section>
+
+    <section class="block promise">
+      <h2>Private by design</h2>
+      <ul>
+        <li>No account and no sign-in. Your records live in this phone’s app storage.</li>
+        <li>No cloud sync, and no health data sent to advertisers.</li>
+        <li>Ads in the free version are non-personalised and never appear on Care, breathing, emergency or paywall screens.</li>
+        <li>Delete everything any time in Settings → Delete all data.</li>
+      </ul>
+      <p>Read the full <a href="./privacy.html">Privacy Policy</a> and <a href="./terms.html">Terms of Service</a>.</p>
+    </section>
+
+    <section class="block">
+      <h2>Free, with an optional Pro plan</h2>
+      <p>Every core record, the cycle estimate and the 7-day view are free. Pro adds 12-month trends, a doctor-ready PDF report, unlimited daily looks, extra breathing sounds and no ads.</p>
+      <table class="prices">
+        <tr><th>Plan</th><th>Price</th></tr>
+        <tr><td>Weekly</td><td>$4.99 · ₩6,500</td></tr>
+        <tr><th>Monthly</th><td>$9.99 · ₩12,000</th></tr>
+        <tr><td>Annual (7-day free trial)</td><td>$39.99 · ₩45,000</td></tr>
+      </table>
+      <p style="font-size:13.5px;color:#718078;margin-top:8px">Prices in the app come from your app store and may differ by country and tax. Subscriptions renew automatically unless cancelled in your store account.</p>
+    </section>
+
+    <section class="block" id="support">
+      <h2>Support</h2>
+      <p>Questions, bug reports, privacy requests or refund help: <a href="mailto:qkrdmsgml36@gmail.com">qkrdmsgml36@gmail.com</a>. We reply within 7 days.</p>
+      <p style="font-size:13.5px;color:#718078">MYON is a self-care diary, not a medical device, and its predictions must not be used for contraception.</p>
+    </section>
+  </div>
+
+  <div class="ko" id="body-ko" hidden>
+    <section class="block">
+      <h2>마이온이 하는 일</h2>
+      <div class="grid">
+        <div class="item"><b>주기·갱년기 기록</b><span>생리일, 열감, 수면, 기분, 식사, 운동, 체중, 병원 일정을 한 타임라인에 모읍니다.</span></div>
+        <div class="item"><b>호흡과 응급 연락</b><span>4-7-8·박스·6-0-6 호흡 타이머와 원터치 응급번호, 안심 연락처.</span></div>
+        <div class="item"><b>복약</b><span>잠금화면에서 약 이름을 숨길 수 있는 복약 알림.</span></div>
+        <div class="item"><b>데일리 무드 &amp; 룩</b><span>오늘의 옷을 사진과 스타일·태그·한마디로 남깁니다.</span></div>
+        <div class="item"><b>차분한 인사이트</b><span>7일 그래프, 12개월 추이, 병원에 가져갈 수 있는 PDF 리포트.</span></div>
+        <div class="item"><b>원할 때만 백업</b><span>버튼을 눌렀을 때만 JSON·PDF를 만듭니다. 어디에도 업로드하지 않습니다.</span></div>
+      </div>
+    </section>
+
+    <section class="block promise">
+      <h2>설계부터 사적인 앱</h2>
+      <ul>
+        <li>계정도 로그인도 없습니다. 기록은 이 휴대폰의 앱 저장 공간에 있습니다.</li>
+        <li>클라우드 동기화가 없고, 건강 정보를 광고에 넘기지 않습니다.</li>
+        <li>무료 버전 광고는 비개인화이며, 케어·호흡·응급·결제 화면에는 표시되지 않습니다.</li>
+        <li>설정 → 전체 삭제로 언제든 모두 지울 수 있습니다.</li>
+      </ul>
+      <p><a href="./privacy.html?lang=ko">개인정보 처리방침</a>과 <a href="./terms.html?lang=ko">이용약관</a> 전문을 확인하세요.</p>
+    </section>
+
+    <section class="block">
+      <h2>무료, 필요할 때만 Pro</h2>
+      <p>모든 기본 기록과 주기 예측, 7일 보기는 무료입니다. Pro는 12개월 추이, 병원용 PDF 리포트, 데일리룩 무제한, 호흡 사운드와 광고 없음을 더합니다.</p>
+      <table class="prices">
+        <tr><th>플랜</th><th>가격</th></tr>
+        <tr><td>주간</td><td>$4.99 · ₩6,500</td></tr>
+        <tr><td>월간</td><td>$9.99 · ₩12,000</td></tr>
+        <tr><td>연간 (7일 무료 체험)</td><td>$39.99 · ₩45,000</td></tr>
+      </table>
+      <p style="font-size:13.5px;color:#718078;margin-top:8px">앱에 표시되는 가격은 이용자의 앱스토어에서 오며 국가·세금에 따라 다를 수 있습니다. 스토어 계정에서 해지하지 않으면 자동 갱신됩니다.</p>
+    </section>
+
+    <section class="block" id="support-ko">
+      <h2>문의</h2>
+      <p>질문·오류 신고·개인정보 요청·환불 문의: <a href="mailto:qkrdmsgml36@gmail.com">qkrdmsgml36@gmail.com</a> (7일 이내 회신)</p>
+      <p style="font-size:13.5px;color:#718078">마이온은 자가 관리 일기이며 의료기기가 아닙니다. 주기 예측은 피임에 사용할 수 없습니다.</p>
+    </section>
+  </div>
+</main>
+
+<footer class="wrap">
+  <p><a href="./privacy.html">Privacy Policy</a> · <a href="./terms.html">Terms of Service</a> · <a href="mailto:qkrdmsgml36@gmail.com">qkrdmsgml36@gmail.com</a></p>
+  <p>© 2026 MYON · Eunhee Park, Republic of Korea</p>
+</footer>
+
+<script>
+  function setLang(lang){
+    var ko = lang === 'ko';
+    ['hero-ko','body-ko'].forEach(function(id){ document.getElementById(id).hidden = !ko; });
+    ['hero-en','body-en'].forEach(function(id){ document.getElementById(id).hidden = ko; });
+    document.getElementById('btn-ko').setAttribute('aria-pressed', String(ko));
+    document.getElementById('btn-en').setAttribute('aria-pressed', String(!ko));
+    document.documentElement.lang = lang;
+    document.title = ko ? '마이온(MYON) — 갱년기·주기 데일리 케어' : 'MYON — Midlife Daily Care';
+    try { history.replaceState(null, '', ko ? '?lang=ko' : '?lang=en'); } catch (e) {}
+  }
+  if (/[?&]lang=ko/.test(location.search) || (!/lang=/.test(location.search) && (navigator.language || '').toLowerCase().indexOf('ko') === 0)) {
+    setLang('ko');
+  }
+</script>
+</body>
+</html>

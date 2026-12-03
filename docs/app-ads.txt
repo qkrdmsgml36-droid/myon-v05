@@ -1,0 +1,10 @@
+# app-ads.txt — MYON (com.myoncare.app)
+#
+# 1) Replace pub-0000000000000000 with your own AdMob publisher ID.
+#    AdMob → Settings → Account information → Publisher ID  (looks like pub-1234567890123456)
+# 2) Keep the line below unchanged. f08c47fec0942fa0 is Google's fixed certification authority ID.
+# 3) This file must be reachable at the root of the developer website you enter in
+#    Google Play Console / App Store Connect, e.g. https://<your-site>/app-ads.txt
+# 4) After publishing, wait up to 24–48 hours and check AdMob → Apps → app-ads.txt status.
+#
+google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0
