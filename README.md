@@ -86,7 +86,9 @@ tools/
 
 ## 6. 스토어 빌드로 전환 (키만 꽂는 3단계)
 
-1. `src/monetization.config.ts`에 `revenueCatApiKey`, AdMob 앱/광고단위 ID를 채웁니다.
+1. `src/monetization.config.ts`에 `revenueCatApiKey`를 채웁니다.
+   AdMob 앱 ID(`appIdIos`/`appIdAndroid`)와 광고 단위 ID(`unitsIos`/`unitsAndroid`)는
+   2026-12-04 발급분이 이미 들어 있습니다(게시자 `pub-8855864910262526`).
 2. `npx expo install react-native-purchases react-native-google-mobile-ads`
 3. `src/providers/revenuecat.ts.example`, `admob.ts.example`의 안내대로 실제 어댑터를 만들고
    `src/providers/storeAdapters.ts`에서 반환합니다. EAS 개발 빌드로 실행하세요(Expo Go 불가).
