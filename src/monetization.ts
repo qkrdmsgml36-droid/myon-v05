@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
-import { MONETIZATION_CONFIG } from './monetization.config';
+import { Platform } from 'react-native';
+import { MONETIZATION_CONFIG, adUnitsFor } from './monetization.config';
 import type { Lang } from './i18n';
 import type { ProCache } from './store';
 import { today } from './store';
@@ -266,7 +267,7 @@ export interface AdsAdapter {
 export type AdUnitConfig = { placement: AdPlacement; unitId: string };
 
 export function adUnitFor(placement: AdPlacement): string {
-  const units = MONETIZATION_CONFIG.ads.units;
+  const units = adUnitsFor(Platform.OS === 'android' ? 'android' : 'ios');
   switch (placement) {
     case 'home':
       return units.homeBanner;
@@ -283,7 +284,8 @@ export function bannerFor(placement: AdPlacement) {
 
 export function adsAvailable(): boolean {
   if (!adsAdapter) return false;
-  return MONETIZATION_CONFIG.ads.useTestUnits || Object.values(MONETIZATION_CONFIG.ads.units).some(Boolean);
+  const units = adUnitsFor(Platform.OS === 'android' ? 'android' : 'ios');
+  return MONETIZATION_CONFIG.ads.useTestUnits || Object.values(units).some(Boolean);
 }
 
 /**

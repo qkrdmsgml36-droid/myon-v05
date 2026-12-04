@@ -21,13 +21,16 @@ import mobileAds, {
   TestIds,
 } from 'react-native-google-mobile-ads';
 import type { ComponentType } from 'react';
-import { MONETIZATION_CONFIG } from '../monetization.config';
+import { Platform } from 'react-native';
+import { MONETIZATION_CONFIG, adUnitsFor } from '../monetization.config';
 import type { AdPlacement, AdsAdapter } from '../monetization';
+
+const UNITS = adUnitsFor(Platform.OS === 'android' ? 'android' : 'ios');
 
 function unit(placement: AdPlacement): string {
   const cfg = MONETIZATION_CONFIG.ads;
   const real =
-    placement === 'home' ? cfg.units.homeBanner : placement === 'log' ? cfg.units.logBanner : cfg.units.dailyBanner;
+    placement === 'home' ? UNITS.homeBanner : placement === 'log' ? UNITS.logBanner : UNITS.dailyBanner;
   if (cfg.useTestUnits || !real) return TestIds.BANNER;
   return real;
 }
@@ -50,7 +53,7 @@ export class AdmobAdapter implements AdsAdapter {
     const id =
       MONETIZATION_CONFIG.ads.useTestUnits
         ? TestIds.INTERSTITIAL
-        : MONETIZATION_CONFIG.ads.units.saveInterstitial;
+        : UNITS.saveInterstitial;
     if (!id) return;
     interstitial = InterstitialAd.createForAdRequest(id, {
       requestNonPersonalizedAdsOnly: true,
