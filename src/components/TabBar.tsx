@@ -3,11 +3,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Translator } from '../i18n';
 import { C } from '../theme';
 
-export type TabKey = 'home' | 'care' | 'log' | 'daily' | 'settings';
+export type TabKey = 'home' | 'care' | 'symptoms' | 'log' | 'daily' | 'settings';
 
 const TABS: { key: TabKey; icon: string; label: Parameters<Translator>[0] }[] = [
   { key: 'home', icon: '🏡', label: 'tab.home' },
   { key: 'care', icon: '🌿', label: 'tab.care' },
+  { key: 'symptoms', icon: '🔥', label: 'tab.symptoms' },
   { key: 'log', icon: '📖', label: 'tab.log' },
   { key: 'daily', icon: '🌷', label: 'tab.daily' },
   { key: 'settings', icon: '⚙️', label: 'tab.settings' },

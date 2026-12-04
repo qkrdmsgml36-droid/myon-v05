@@ -27,7 +27,6 @@ import {
 } from '../components/ui';
 import { useApp } from '../AppProviders';
 import type { I18nKey } from '../i18n';
-import { exportReport } from '../report';
 import type { RecordKind } from '../store';
 import {
   addDays,
@@ -58,9 +57,11 @@ const EXTRA_LABELS: Record<string, I18nKey> = {
 export default function LogScreen({
   addOpen,
   onAddOpenChange,
+  onOpenSymptoms,
 }: {
   addOpen: boolean;
   onAddOpenChange: (open: boolean) => void;
+  onOpenSymptoms: () => void;
 }) {
   const { data, t, lang, isPro, mutate, openPaywall, noteSaved } = useApp();
   const [range, setRange] = useState<7 | 30 | 0>(7);
@@ -69,7 +70,6 @@ export default function LogScreen({
   const [title, setTitle] = useState('');
   const [value, setValue] = useState('');
   const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
 
   const filtered = useMemo(() => {
     const base = range === 0 ? data.records : data.records.filter((r) => withinDays(r.date, range));
@@ -133,17 +133,6 @@ export default function LogScreen({
     noteSaved();
   }
 
-  async function makeReport() {
-    if (!isPro) {
-      openPaywall(t('log.proBody'));
-      return;
-    }
-    setBusy(true);
-    const ok = await exportReport(data, lang, 30);
-    setBusy(false);
-    if (!ok) Alert.alert(t('log.title'), t('log.reportFailed'));
-  }
-
   function remove(id: string) {
     Alert.alert(t('log.title'), t('log.deleteConfirm'), [
       { text: t('common.cancel'), style: 'cancel' },
@@ -199,30 +188,14 @@ export default function LogScreen({
           {filtered.length === 0 ? <Muted>{t('log.trendEmpty')}</Muted> : null}
         </Card>
 
-        {isPro ? (
-          <Card tone="soft">
-            <Text style={styles.cardTitle}>{t('log.proTitle')}</Text>
-            <Muted style={{ marginTop: 4 }}>{t('log.proBody')}</Muted>
-            <Button label={t('log.reportCta')} onPress={makeReport} loading={busy} />
-          </Card>
-        ) : (
-          <Pressable onPress={() => openPaywall(t('log.proBody'))}>
-            <Card tone="lav">
-              <View style={styles.rowSpace}>
-                <Text style={styles.cardTitle}>{t('log.proTitle')}</Text>
-                <ProPill label={t('common.pro')} />
-              </View>
-              <Muted style={{ marginTop: 4 }}>{t('log.proBody')}</Muted>
-              <View style={styles.previewSheet}>
-                <View style={styles.previewLine} />
-                <View style={[styles.previewLine, { width: '72%' }]} />
-                <View style={[styles.previewLine, { width: '88%' }]} />
-                <View style={[styles.previewLine, { width: '54%' }]} />
-              </View>
-              <Button label={t('log.previewCta')} variant="gold" onPress={() => openPaywall(t('log.proBody'))} />
-            </Card>
-          </Pressable>
-        )}
+        <Card tone="lav">
+          <View style={styles.rowSpace}>
+            <Text style={styles.cardTitle}>{t('symptom.reportTitle')}</Text>
+            {!isPro ? <ProPill label={t('common.pro')} /> : null}
+          </View>
+          <Muted style={{ marginTop: 4 }}>{t('symptom.reportBody')}</Muted>
+          <Button label={t('log.openReport')} variant="gold" onPress={onOpenSymptoms} />
+        </Card>
 
         <H2>{t('log.title')}</H2>
         {grouped.length === 0 ? (

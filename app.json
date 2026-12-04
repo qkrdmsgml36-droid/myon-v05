@@ -3,10 +3,11 @@
     "name": "MYON: Midlife Daily Care",
     "slug": "myon",
     "scheme": "myon",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
+    "description": "A private perimenopause and menopause tracker: log hot flashes, night sweats, sleep and mood in one tap, see your pattern, and export a doctor visit summary PDF.",
     "plugins": [
       "expo-router",
       [
@@ -46,7 +47,20 @@
     "extra": {
       "myon": {
         "localeDefault": "en",
-        "homepage": "https://qkrdmsgml36-droid.github.io/myon-v05/"
+        "homepage": "https://qkrdmsgml36-droid.github.io/myon-v05/",
+        "asoKeywords": [
+          "perimenopause tracker",
+          "menopause symptom tracker",
+          "hot flash log",
+          "night sweats diary",
+          "doctor PDF report",
+          "midlife women health",
+          "hormone change diary",
+          "symptom report for doctor"
+        ],
+        "subtitleIos": "Perimenopause & hot flash log",
+        "shortDescriptionAndroid": "Perimenopause & hot flash tracker with a doctor PDF report. Private, on-device.",
+        "promoText": "New in 0.6: 30 menopause symptoms, 7/30-day pattern insights and a 1–2 page doctor visit summary PDF."
       }
     }
   }

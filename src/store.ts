@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { LocaleSetting } from './i18n';
+import type { MenoStage } from './menopause';
+import { SYMPTOMS, TRIGGERS, isValidTime } from './menopause';
 
 /** Legacy-compatible storage keys (design §4-4: never break existing records). */
 export const STORAGE_KEY = 'mayon_native_v1';
@@ -48,6 +50,27 @@ export type DailyLook = {
 
 export type Contact = { id: string; name: string; phone: string };
 
+/**
+ * One menopause symptom the person logged (v0.6).
+ * Kept apart from `records` so the doctor summary can count symptoms precisely
+ * while the free-form log keeps working exactly as before.
+ */
+export type SymptomLog = {
+  id: string;
+  /** Local date, YYYY-MM-DD. */
+  date: string;
+  /** Id from the static catalogue in `menopause.ts`. */
+  symptomId: string;
+  /** 0 = logged without a rating, 1 (mild) – 5 (severe). */
+  intensity: number;
+  /** Local clock time, HH:MM. */
+  time: string;
+  /** Trigger ids from the static catalogue. */
+  triggers: string[];
+  note: string;
+  createdAt: string;
+};
+
 export type Safety = {
   checkIns: string[];
   contacts: Contact[];
@@ -73,13 +96,16 @@ export type Settings = {
   proPreview: boolean;
   proCache: ProCache | null;
   displayName: string;
+  /** Self-reported stage, used only as a line on the doctor summary. */
+  menoStage: MenoStage;
 };
 
 export type Data = {
-  version: 2;
+  version: 3;
   safety: Safety;
   dailyLooks: DailyLook[];
   records: RecordItem[];
+  symptomLogs: SymptomLog[];
   medicines: Medicine[];
   /** Kept from v0.4 for migrations. The registration UI is gone from v0.5. */
   affiliateLinks: { label: string; url: string; category?: string }[];
@@ -87,7 +113,7 @@ export type Data = {
 };
 
 export const initial: Data = {
-  version: 2,
+  version: 3,
   safety: {
     checkIns: [],
     contacts: [],
@@ -96,6 +122,7 @@ export const initial: Data = {
   },
   dailyLooks: [],
   records: [],
+  symptomLogs: [],
   medicines: [],
   affiliateLinks: [],
   settings: {
@@ -106,6 +133,7 @@ export const initial: Data = {
     proPreview: false,
     proCache: null,
     displayName: '',
+    menoStage: '',
   },
 };
 
@@ -122,8 +150,36 @@ export function migrate(raw: unknown): Data {
   const safety = (d.safety ?? {}) as Partial<Safety>;
   const settings = (d.settings ?? {}) as Partial<Settings> & Record<string, unknown>;
   const medicines = Array.isArray(d.medicines) ? d.medicines : [];
+  const records = Array.isArray(d.records)
+    ? d.records.filter(
+        (r): r is RecordItem => !!r && typeof r.date === 'string' && typeof r.title === 'string',
+      )
+    : [];
+  const rawVersion = typeof d.version === 'number' ? d.version : 2;
+
+  /**
+   * v2 kept hot flashes as free-form `menopause` records. Convert them once so the
+   * symptom charts, insights and the doctor summary can count them; the original
+   * records stay untouched in the log for reading.
+   */
+  const legacyLogs: SymptomLog[] =
+    rawVersion < 3
+      ? records
+          .filter((r) => r.kind === 'menopause')
+          .map((r) => ({
+            id: `mig-${r.id}`,
+            date: r.date,
+            symptomId: 'hot_flash',
+            intensity: parseLegacyIntensity(r.value),
+            time: '12:00',
+            triggers: [],
+            note: r.note || '',
+            createdAt: r.createdAt,
+          }))
+      : [];
+
   return {
-    version: 2,
+    version: 3,
     safety: {
       checkIns: Array.isArray(safety.checkIns) ? safety.checkIns.slice(0, 365) : [],
       contacts: Array.isArray(safety.contacts)
@@ -147,9 +203,25 @@ export function migrate(raw: unknown): Data {
           style: typeof l.style === 'string' ? l.style : 'daily',
         }))
       : [],
-    records: Array.isArray(d.records)
-      ? d.records.filter((r): r is RecordItem => !!r && typeof r.date === 'string' && typeof r.title === 'string')
-      : [],
+    records,
+    symptomLogs: [
+      ...(Array.isArray(d.symptomLogs) ? d.symptomLogs : [])
+        .filter((s): s is SymptomLog => !!s && typeof s.date === 'string' && typeof s.symptomId === 'string')
+        .map((s) => ({
+          id: s.id || uid(),
+          date: s.date,
+          symptomId: SYMPTOMS.some((x) => x.id === s.symptomId) ? s.symptomId : 'hot_flash',
+          intensity:
+            typeof s.intensity === 'number' && s.intensity >= 0 && s.intensity <= 5
+              ? Math.round(s.intensity)
+              : 0,
+          time: typeof s.time === 'string' && isValidTime(s.time) ? s.time : '12:00',
+          triggers: Array.isArray(s.triggers) ? s.triggers.filter((t) => TRIGGERS.some((x) => x.id === t)) : [],
+          note: typeof s.note === 'string' ? s.note : '',
+          createdAt: typeof s.createdAt === 'string' ? s.createdAt : new Date().toISOString(),
+        })),
+      ...legacyLogs,
+    ],
     medicines: medicines
       .filter((m): m is Medicine => !!m && typeof m.name === 'string')
       .map((m) => ({
@@ -180,8 +252,21 @@ export function migrate(raw: unknown): Data {
           ? (settings.proCache as ProCache)
           : null,
       displayName: typeof settings.displayName === 'string' ? settings.displayName : '',
+      menoStage:
+        settings.menoStage === 'peri' ||
+        settings.menoStage === 'meno' ||
+        settings.menoStage === 'post' ||
+        settings.menoStage === 'unsure'
+          ? settings.menoStage
+          : '',
     },
   };
+}
+
+function parseLegacyIntensity(value: string | undefined): number {
+  if (!value) return 0;
+  const match = value.match(/[1-5]/);
+  return match ? Number(match[0]) : 0;
 }
 
 /**

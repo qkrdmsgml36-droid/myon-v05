@@ -4,7 +4,7 @@ import AdSlot from '../AdSlot';
 import { Body, Bonus, Button, Card, Empty, H2, Muted, ProPill, Screen } from '../components/ui';
 import { useApp } from '../AppProviders';
 import type { I18nKey } from '../i18n';
-import type { RecordKind } from '../store';
+import { nowTime } from '../menopause';
 import { daysUntil, nextPeriod, sortByDateDesc, today, uid, withinDays } from '../store';
 import { C, formatDate, formatLongDate } from '../theme';
 import type { TabKey } from '../components/TabBar';
@@ -30,7 +30,7 @@ export default function HomeScreen({
     const lastPeriod = sortByDateDesc(data.records.filter((r) => r.kind === 'period'))[0];
     const predicted = lastPeriod ? nextPeriod(lastPeriod.date, data.settings.cycleDays) : null;
     const until = predicted ? daysUntil(predicted) : null;
-    const hot = data.records.filter((r) => r.kind === 'menopause' && withinDays(r.date, 7)).length;
+    const hot = data.symptomLogs.filter((l) => l.symptomId === 'hot_flash' && withinDays(l.date, 7)).length;
     const appt = data.records
       .filter((r) => r.kind === 'hospital' && r.date >= today() && withinDays(r.date, 400))
       .sort((a, b) => a.date.localeCompare(b.date))[0];
@@ -48,19 +48,21 @@ export default function HomeScreen({
         ? 'home.greeting.afternoon'
         : 'home.greeting.evening';
 
-  async function quickCheckIn(kind: RecordKind, titleKey: I18nKey, flashKey: I18nKey) {
+  async function quickCheckIn(symptomId: string, flashKey: I18nKey) {
     await mutate((current) => ({
       ...current,
-      records: [
+      symptomLogs: [
         {
           id: uid(),
-          kind,
           date: today(),
-          title: t(titleKey),
+          symptomId,
+          intensity: 0,
+          time: nowTime(),
+          triggers: [],
           note: '',
           createdAt: new Date().toISOString(),
         },
-        ...current.records,
+        ...current.symptomLogs,
       ],
     }));
     setFlash(t(flashKey));
@@ -144,20 +146,23 @@ export default function HomeScreen({
           <QuickChip
             icon="🔥"
             label={t('home.quickHotflash')}
-            onPress={() => quickCheckIn('menopause', 'home.quickHotflash', 'home.loggedHotflash')}
+            onPress={() => quickCheckIn('hot_flash', 'home.loggedHotflash')}
           />
           <QuickChip
             icon="🌙"
-            label={t('home.quickSleep')}
-            onPress={() => quickCheckIn('habit', 'home.quickSleep', 'home.loggedSleep')}
+            label={t('home.quickWake')}
+            onPress={() => quickCheckIn('night_waking', 'home.loggedSymptom')}
           />
           <QuickChip
             icon="💗"
-            label={t('home.quickMood')}
-            onPress={() => quickCheckIn('mood', 'home.quickMood', 'home.loggedMood')}
+            label={t('home.quickMoodSwing')}
+            onPress={() => quickCheckIn('mood_swing', 'home.loggedSymptom')}
           />
         </View>
         {flash ? <Text style={styles.flash}>✓ {flash}</Text> : null}
+        <Pressable onPress={() => onNavigate('symptoms')} hitSlop={6} style={{ marginTop: 10 }}>
+          <Text style={styles.link}>{t('home.symptomCta')} ›</Text>
+        </Pressable>
       </Card>
 
       <Card>

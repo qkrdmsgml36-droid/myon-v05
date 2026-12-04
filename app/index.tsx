@@ -8,6 +8,7 @@ import DailyScreen from '../src/screens/DailyScreen';
 import HomeScreen from '../src/screens/HomeScreen';
 import LogScreen from '../src/screens/LogScreen';
 import SettingsScreen from '../src/screens/SettingsScreen';
+import SymptomScreen from '../src/screens/SymptomScreen';
 import { C } from '../src/theme';
 
 export default function Index() {
@@ -56,7 +57,14 @@ export default function Index() {
           />
         ) : null}
         {tab === 'care' ? <CareScreen segment={careSegment} onSegmentChange={setCareSegment} /> : null}
-        {tab === 'log' ? <LogScreen addOpen={logAddOpen} onAddOpenChange={setLogAddOpen} /> : null}
+        {tab === 'log' ? (
+          <LogScreen
+            addOpen={logAddOpen}
+            onAddOpenChange={setLogAddOpen}
+            onOpenSymptoms={() => setTab('symptoms')}
+          />
+        ) : null}
+        {tab === 'symptoms' ? <SymptomScreen onOpenSettings={() => setTab('settings')} /> : null}
         {tab === 'daily' ? <DailyScreen /> : null}
         {tab === 'settings' ? <SettingsScreen /> : null}
       </View>

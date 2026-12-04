@@ -28,10 +28,12 @@ import { useApp } from '../AppProviders';
 import type { LocaleSetting } from '../i18n';
 import { cancelBreathing, cancelMedication } from '../notifications';
 import { migrate, replaceAll, today } from '../store';
+import { MENO_STAGES } from '../menopause';
+import type { MenoStage } from '../menopause';
 import { trialDaysLeft, inTrial } from '../monetization';
 import { C } from '../theme';
 
-const APP_VERSION = '0.5.0';
+const APP_VERSION = '0.6.0';
 
 export default function SettingsScreen() {
   const {
@@ -46,6 +48,7 @@ export default function SettingsScreen() {
     setPreviewPro,
     reset,
     update,
+    mutate,
     simulated,
   } = useApp();
   const [busy, setBusy] = useState<string | null>(null);
@@ -56,7 +59,7 @@ export default function SettingsScreen() {
     setBusy('export');
     try {
       const path = `${FileSystem.cacheDirectory}myon-backup-${today()}.json`;
-      await FileSystem.writeAsStringAsync(path, JSON.stringify({ version: 2, data }, null, 2));
+      await FileSystem.writeAsStringAsync(path, JSON.stringify({ version: 3, data }, null, 2));
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(path, { mimeType: 'application/json' });
       } else {
@@ -165,6 +168,35 @@ export default function SettingsScreen() {
         })}
       </Card>
 
+      <H2>{t('settings.stageTitle')}</H2>
+      <Card>
+        <Muted style={{ marginBottom: 10 }}>{t('settings.stageHint')}</Muted>
+        <View style={styles.stageRow}>
+          {MENO_STAGES.map((stage) => {
+            const active = data.settings.menoStage === stage.id;
+            return (
+              <Pressable
+                key={stage.id}
+                onPress={() =>
+                  mutate((current) => ({
+                    ...current,
+                    settings: {
+                      ...current.settings,
+                      menoStage: (active ? '' : stage.id) as MenoStage,
+                    },
+                  }))
+                }
+                style={[styles.stageChip, active && styles.stageChipActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text style={[styles.stageText, active && { color: C.white }]}>{stage.label[lang]}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
       <H2>{t('settings.subscription')}</H2>
       <Card>
         <View style={styles.rowSpace}>
@@ -249,4 +281,15 @@ const styles = StyleSheet.create({
   langLabel: { fontSize: 15, color: C.ink },
   planName: { fontSize: 17, fontWeight: '800', color: C.ink },
   devHint: { fontSize: 11, color: C.lavDeep, marginTop: 6 },
+  stageRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  stageChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: C.line,
+    backgroundColor: C.white,
+  },
+  stageChipActive: { backgroundColor: C.green, borderColor: C.green },
+  stageText: { fontSize: 12, color: C.ink },
 });

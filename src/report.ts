@@ -7,6 +7,7 @@ import type { Lang } from './i18n';
 import { makeTranslator, translate } from './i18n';
 import { formatDate } from './theme';
 import { styleLabel, tagLabel } from './labels';
+import { buildDoctorReportHtml, buildSampleData } from './doctorReport';
 
 /**
  * PDF report (Pro) — the "take it to your doctor" artefact from design §4-3.
@@ -131,6 +132,29 @@ async function sharePdf(html: string, fileName: string): Promise<boolean> {
 export async function exportReport(data: Data, lang: Lang, days = 30): Promise<boolean> {
   return sharePdf(buildReportHtml(data, lang, days), `myon-report-${today()}.pdf`);
 }
+
+/**
+ * v0.6 doctor visit summary — the artefact this app exists to hand over.
+ * `days` is 30 or 90 and the sheet stays at one or two A4 pages either way.
+ */
+export async function exportDoctorReport(data: Data, lang: Lang, days = 30): Promise<boolean> {
+  return sharePdf(
+    buildDoctorReportHtml(data, lang, days),
+    `myon-doctor-summary-${days}d-${today()}.pdf`,
+  );
+}
+
+/** Free preview: a real PDF built from demo records, clearly marked SAMPLE. */
+export async function exportSampleDoctorReport(lang: Lang, days = 30): Promise<boolean> {
+  const sample = buildSampleData();
+  return sharePdf(
+    buildDoctorReportHtml(sample, lang, days, { sample: true }),
+    `myon-doctor-summary-sample.pdf`,
+  );
+}
+
+/** Exposed for the offline preview renderer (`tools/doctor-preview.ts`). */
+export { sharePdf as sharePdfHtml };
 
 /** Lookbook PDF (Pro) — embeds photos as base64 so the file is self-contained. */
 export async function exportLookbook(data: Data, lang: Lang): Promise<boolean> {
