@@ -43,7 +43,7 @@ export const MONETIZATION_CONFIG = {
   },
 
   /** Deep links shown on the paywall. */
-  termsUrl: 'https://myoncare.app/terms',
-  privacyUrl: 'https://myoncare.app/privacy',
-  supportEmail: 'hello@myoncare.app',
+  termsUrl: 'https://qkrdmsgml36-droid.github.io/myon-v05/terms.html',
+  privacyUrl: 'https://qkrdmsgml36-droid.github.io/myon-v05/privacy.html',
+  supportEmail: 'qkrdmsgml36@gmail.com',
 } as const;
