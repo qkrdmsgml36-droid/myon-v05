@@ -21,7 +21,25 @@ npx expo start                   # QR 코드를 Expo Go로 스캔
   배너 자리에는 플레이스홀더가 보입니다.
 - 알림은 Expo Go에서 예약은 되지만 표시가 제한될 수 있습니다. 실기기 개발 빌드에서 최종 확인하세요.
 
-## 2. 구조
+## 2. 웹앱 (PWA, 0원) — 아이폰·PC 브라우저
+
+플레이 스토어 출시 전에도 바로 쓸 수 있도록 웹 빌드를 GitHub Pages에 함께 배포합니다.
+
+- 접속: <https://qkrdmsgml36-droid.github.io/myon-v05/app/>
+- 아이폰: **사파리로 열기 → 공유 → 홈 화면에 추가** (아이콘·전체화면 실행)
+- 스토어 심사용 페이지는 그대로입니다: `/privacy.html`, `/terms.html`, `/app-ads.txt`
+- 기록은 브라우저 저장소(localStorage)에만 남습니다. 서버 전송 없음.
+
+```bash
+./tools/build-web.sh        # npx expo export --platform web → docs/app/
+```
+
+- `app.json`의 `experiments.baseUrl`이 `/myon-v05/app`이므로 번들 경로는 서브패스로 나옵니다.
+- 웹 폴백: PDF 내보내기는 새 탭 + 인쇄(브라우저에서 PDF 저장), 백업은 JSON 다운로드,
+  데일리룩 사진은 data URI로 저장합니다. 알림(복약·호흡)은 브라우저에서 지원되지 않습니다.
+- 아이콘: `python3 web/make-icons.py` (브랜드 초록 #527C6D + 크림 M).
+
+## 3. 구조
 
 ```
 app/
@@ -46,9 +64,12 @@ src/
 tools/
   preview.ts           PDF HTML을 Node에서 생성·검증하는 오프라인 체크
   pdf-check.sh         tsc 컴파일 + 검사 22항목 + out/*.html 생성
+  build-web.sh         expo export --platform web → docs/app/ (PWA)
+  build-web.py         내보낸 HTML에 PWA 메타·매니페스트·아이콘 입히기
+web/                   index.template.html, manifest.webmanifest, icons/, make-icons.py
 ```
 
-## 3. 6탭
+## 4. 6탭
 
 | 탭 | 내용 |
 |---|---|
@@ -59,7 +80,7 @@ tools/
 | **Daily** | 사진 촬영/앨범, 스타일·태그·한마디, 무료 월 10장 / Pro 무제한, 3열 그리드, 룩북 PDF(Pro), 제휴 고지 |
 | **Settings** | 언어 Auto/English/한국어, 갱년기 단계(선택, PDF에 한 줄), 구독 상태·복원·관리, Pro 미리보기 토글, JSON 백업/복원(v3), 전체 삭제, 약관·의료 고지, 버전 |
 
-## 4. 무료 vs Pro
+## 5. 무료 vs Pro
 
 | 기능 | Free | Pro |
 |---|---|---|
@@ -73,7 +94,7 @@ tools/
 | 리포트 | 미리보기 | 12개월 추이 + PDF |
 | 광고 | 배너 | 없음 |
 
-## 5. 가격 (페이월 기본값)
+## 6. 가격 (페이월 기본값)
 
 | 플랜 | USD | KRW |
 |---|---|---|
@@ -84,7 +105,7 @@ tools/
 연간이 기본 선택입니다. 주간·월간은 즉시 과금, 체험은 연간에만 붙습니다(Clue 방식).
 실제 스토어 가격이 로드되면 `getPlans()`가 그 가격으로 덮어씁니다.
 
-## 6. 스토어 빌드로 전환 (키만 꽂는 3단계)
+## 7. 스토어 빌드로 전환 (키만 꽂는 3단계)
 
 1. `src/monetization.config.ts`에 `revenueCatApiKey`를 채웁니다.
    AdMob 앱 ID(`appIdIos`/`appIdAndroid`)와 광고 단위 ID(`unitsIos`/`unitsAndroid`)는
@@ -96,7 +117,7 @@ tools/
 RevenueCat 대시보드: Entitlement `pro`, Offering `default`,
 `$rc_annual`(myon_annual_3999, 7일 체험) / `$rc_monthly` / `$rc_weekly`.
 
-## 7. v0.4에서 고친 버그
+## 8. v0.4에서 고친 버그
 
 1. **데일리룩 날짜** — `saveLook()`이 입력값 `lookDate`를 무시하고 `today()`를 저장하던 문제를
    `date: lookDate`로 고쳤습니다(이제 과거 날짜 사진도 올바르게 저장).
@@ -106,7 +127,7 @@ RevenueCat 대시보드: Entitlement `pro`, Offering `default`,
 3. **제휴 링크 등록 UI 제거** — 일반 사용자 화면에서 운영자용 쿠팡 링크 등록 폼을 완전히 제거했습니다
    (심사·신뢰 리스크). `affiliateLinks` 필드는 마이그레이션용으로만 남겨 두었습니다.
 
-## 8. 안전 · 개인정보 원칙
+## 9. 안전 · 개인정보 원칙
 
 - 기록은 기기 AsyncStorage에만 저장됩니다. 계정·서버·클라우드 동기화 없음.
 - 응급 버튼은 전화 앱을 열기만 하며 자동 신고하지 않습니다.
@@ -114,7 +135,7 @@ RevenueCat 대시보드: Entitlement `pro`, Offering `default`,
 - 광고는 Home/Log/Daily에만, 건강 데이터 타게팅 없이(비개인화) 노출합니다.
 - 이 앱은 진단·치료·피임 수단이 아닙니다. 주기 예상은 참고용입니다.
 
-## 9. 검증 결과
+## 10. 검증 결과
 
 ### v0.6 (2026-12-04)
 

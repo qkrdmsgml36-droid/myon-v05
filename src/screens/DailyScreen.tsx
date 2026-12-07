@@ -3,6 +3,7 @@ import {
   Alert,
   Image,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -101,13 +102,17 @@ export default function DailyScreen() {
     }
     setBusy(true);
     try {
-      const base = FileSystem.documentDirectory;
-      if (!base) throw new Error('no-directory');
-      const folder = `${base}dailylooks/`;
-      await FileSystem.makeDirectoryAsync(folder, { intermediates: true }).catch(() => {});
       const id = uid();
-      const target = `${folder}${id}.jpg`;
-      await FileSystem.copyAsync({ from: photo, to: target });
+      let photoUri = photo;
+      if (Platform.OS !== 'web') {
+        const base = FileSystem.documentDirectory;
+        if (!base) throw new Error('no-directory');
+        const folder = `${base}dailylooks/`;
+        await FileSystem.makeDirectoryAsync(folder, { intermediates: true }).catch(() => {});
+        const target = `${folder}${id}.jpg`;
+        await FileSystem.copyAsync({ from: photo, to: target });
+        photoUri = target;
+      }
       await mutate((current) => ({
         ...current,
         dailyLooks: [
@@ -115,7 +120,8 @@ export default function DailyScreen() {
             id,
             // v0.4 bug fix: the chosen date is what gets stored, not today().
             date: lookDate,
-            photoUri: target,
+            // Web build keeps the picked data URI (no writable file system).
+            photoUri,
             style,
             note: note.trim(),
             tags,

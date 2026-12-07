@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
+    <title>MYON — Midlife Daily Care</title>
+    <meta name="description" content="MYON is a perimenopause and menopause tracker: log hot flashes, night sweats, sleep and mood in one tap, see 7/30-day patterns, and export a doctor visit summary PDF. Stored only on your phone. / 갱년기 증상·수면·기분을 한 번에 기록하고 병원용 요약 PDF로 내보내는 마이온." />
+    <meta name="theme-color" content="#527C6D" />
+    <meta name="color-scheme" content="light" />
+
+    <!-- Home screen app (iOS Safari: 공유 → 홈 화면에 추가) -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="MYON" />
+    <meta name="application-name" content="MYON" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon-180.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+
+    <meta property="og:title" content="MYON — Midlife Daily Care" />
+    <meta property="og:description" content="Small habits that care for you. Private by design: your records stay on your device." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="./icons/icon-512.png" />
+
+    <style id="expo-reset">
+      /* The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element */
+      html,
+      body {
+        height: 100%;
+      }
+      /* These styles disable body scrolling if you are using <ScrollView> */
+      body {
+        overflow: hidden;
+        background: #faf9f5;
+      }
+      /* These styles make the root element full-height */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+      /* Loading shell — replaced as soon as the app mounts. */
+      #myon-splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: #faf9f5;
+        color: #527c6d;
+        font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', Roboto, sans-serif;
+      }
+      #myon-splash .mark {
+        width: 64px;
+        height: 64px;
+        border-radius: 20px;
+        background: #527c6d;
+        color: #faf9f5;
+        font-size: 34px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #myon-splash .name {
+        font-size: 13px;
+        letter-spacing: 0.22em;
+        font-weight: 700;
+      }
+      #myon-splash .hint {
+        font-size: 12px;
+        color: #718078;
+      }
+      @media (prefers-color-scheme: dark) {
+        #myon-splash {
+          background: #faf9f5;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>
+      <div style="padding:24px;font-family:-apple-system,'Apple SD Gothic Neo',sans-serif;color:#293C35">
+        MYON을 사용하려면 브라우저의 JavaScript를 켜 주세요.<br />
+        Please enable JavaScript to use MYON.
+      </div>
+    </noscript>
+    <div id="myon-splash" aria-hidden="true">
+      <div class="mark">M</div>
+      <div class="name">MYON</div>
+      <div class="hint">불러오는 중 · Loading…</div>
+    </div>
+    <!-- The root element for your Expo app. -->
+    <div id="root"></div>
+    <script src="{{BUNDLE}}" defer></script>
+    <script>
+      // Drop the loading shell once React has painted the first screen.
+      window.addEventListener('load', function () {
+        var tries = 0;
+        var timer = setInterval(function () {
+          var splash = document.getElementById('myon-splash');
+          var root = document.getElementById('root');
+          if (!splash) return clearInterval(timer);
+          if ((root && root.childElementCount > 0) || ++tries > 100) {
+            splash.style.transition = 'opacity .25s ease';
+            splash.style.opacity = '0';
+            setTimeout(function () { splash.remove(); }, 300);
+            clearInterval(timer);
+          }
+        }, 100);
+      });
+    </script>
+  </body>
+</html>

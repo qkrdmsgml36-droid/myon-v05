@@ -1,6 +1,7 @@
 import * as Print from 'expo-print';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import { Platform } from 'react-native';
 import type { Data, RecordItem } from './store';
 import { sortByDateDesc, today, withinDays } from './store';
 import type { Lang } from './i18n';
@@ -112,7 +113,52 @@ export function buildReportHtml(data: Data, lang: Lang, days = 30): string {
   </body></html>`;
 }
 
+/**
+ * Web build (github pages) — a browser has no PDF writer or share sheet, so the
+ * same report opens in a new tab with a small print bar. Printing from Safari or
+ * Chrome lets the reader save it as a PDF. Everything else stays the native path.
+ */
+function openReportOnWeb(html: string, fileName: string): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  const bar = `<div class="myon-webbar">
+    <span>${'\uC778\uC1C4\uD558\uB824\uBA74 \uC778\uC1C4\uB97C \uB204\uB974\uC138\uC694'} \u00b7 Tap Print to save as PDF</span>
+    <button type="button" onclick="window.print()">${'\uC778\uC1C4'} / Print</button>
+  </div>
+  <style>
+    .myon-webbar{position:sticky;top:0;z-index:9;display:flex;gap:10px;align-items:center;justify-content:space-between;
+      padding:10px 14px;background:#527C6D;color:#fff;
+      font:600 13px/1.4 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",Roboto,sans-serif}
+    .myon-webbar button{border:0;border-radius:10px;padding:8px 14px;background:#FAF9F5;color:#3F6154;
+      font:700 13px/1.2 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",Roboto,sans-serif;cursor:pointer}
+    @media print{.myon-webbar{display:none}}
+  </style>`;
+  const doc = html.replace(/<body([^>]*)>/i, `<body$1>${bar}`);
+  const blob = new Blob([doc], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, '_blank');
+  if (win) {
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return true;
+  }
+  URL.revokeObjectURL(url);
+  // Popup blocked: hand the file over as a download instead.
+  try {
+    const fileUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = fileUrl;
+    link.download = fileName.replace(/\.pdf$/i, '.html');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(fileUrl), 60000);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function sharePdf(html: string, fileName: string): Promise<boolean> {
+  if (Platform.OS === 'web') return openReportOnWeb(html, fileName);
   try {
     const { uri } = await Print.printToFileAsync({ html });
     const folder = FileSystem.cacheDirectory;
@@ -167,16 +213,21 @@ export async function exportLookbook(data: Data, lang: Lang): Promise<boolean> {
   const blocks: string[] = [];
   for (const look of looks) {
     let src = '';
-    try {
-      const info = await FileSystem.getInfoAsync(look.photoUri);
-      if (info.exists) {
-        const base64 = await FileSystem.readAsStringAsync(look.photoUri, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        src = `data:image/jpeg;base64,${base64}`;
+    if (look.photoUri.startsWith('data:')) {
+      // Web build: photos picked in the browser are kept as data URIs.
+      src = look.photoUri;
+    } else {
+      try {
+        const info = await FileSystem.getInfoAsync(look.photoUri);
+        if (info.exists) {
+          const base64 = await FileSystem.readAsStringAsync(look.photoUri, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
+          src = `data:image/jpeg;base64,${base64}`;
+        }
+      } catch {
+        src = '';
       }
-    } catch {
-      src = '';
     }
     if (!src) continue;
     blocks.push(`<figure>

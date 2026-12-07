@@ -58,6 +58,19 @@ export default function SettingsScreen() {
   async function exportData() {
     setBusy('export');
     try {
+      if (Platform.OS === 'web') {
+        // Web build: no writable cache directory, so the backup downloads as a file.
+        const json = JSON.stringify({ version: 3, data }, null, 2);
+        const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `myon-backup-${today()}.json`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+        return;
+      }
       const path = `${FileSystem.cacheDirectory}myon-backup-${today()}.json`;
       await FileSystem.writeAsStringAsync(path, JSON.stringify({ version: 3, data }, null, 2));
       if (await Sharing.isAvailableAsync()) {
@@ -79,7 +92,11 @@ export default function SettingsScreen() {
         copyToCacheDirectory: true,
       });
       if (picked.canceled) return;
-      const text = await FileSystem.readAsStringAsync(picked.assets[0].uri);
+      const asset = picked.assets[0];
+      const text =
+        Platform.OS === 'web' && asset.uri.startsWith('data:')
+          ? await (await fetch(asset.uri)).text()
+          : await FileSystem.readAsStringAsync(asset.uri);
       const parsed = JSON.parse(text) as { data?: unknown };
       const candidate = parsed.data ?? parsed;
       const looksLikeMyon =

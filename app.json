@@ -42,7 +42,8 @@
       "edgeToEdgeEnabled": true
     },
     "experiments": {
-      "typedRoutes": false
+      "typedRoutes": false,
+      "baseUrl": "/myon-v05/app"
     },
     "extra": {
       "myon": {
@@ -62,6 +63,14 @@
         "shortDescriptionAndroid": "Perimenopause & hot flash tracker with a doctor PDF report. Private, on-device.",
         "promoText": "New in 0.6: 30 menopause symptoms, 7/30-day pattern insights and a 1–2 page doctor visit summary PDF."
       }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "MYON",
+      "shortName": "MYON",
+      "themeColor": "#527C6D",
+      "backgroundColor": "#FAF9F5"
     }
   }
 }
