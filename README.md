@@ -137,6 +137,12 @@ RevenueCat 대시보드: Entitlement `pro`, Offering `default`,
 
 ## 10. 검증 결과
 
+### 웹앱/PWA (2026-12-07)
+
+- `npx tsc --noEmit` → **오류 0건**
+- 배포: <https://qkrdmsgml36-droid.github.io/myon-v05/app/> · 6탭 렌더링·기록 유지·PDF 인쇄(2페이지) 실측
+- 자세한 기록은 `docs/web-verification.md`.
+
 ### v0.6 (2026-12-04)
 
 - `npx tsc --noEmit` → **오류 0건**
