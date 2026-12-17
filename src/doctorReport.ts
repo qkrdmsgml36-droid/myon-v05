@@ -1,10 +1,14 @@
-// MYON v0.6 — Doctor Visit Summary.
+// MYON v0.7 — Doctor Visit Summary.
 //
 // Builds a quiet, printable 1–2 page HTML sheet from what the person recorded on
 // this device. Everything here is pure string work so the same builder can be
 // rendered in the app (expo-print), previewed in a browser and checked by tests.
 // No network, no server, no diagnosis: the sheet is a log summary with an explicit
 // "not a medical diagnosis" footer.
+//
+// v0.7: every label and sentence comes from the per-language `RT` table below
+// (English / Korean / Japanese / Chinese), so a Japanese or Chinese user hands the
+// doctor a sheet written in her own language.
 
 import type { Data, RecordItem, SymptomLog, Medicine } from './store';
 import { addDays, sortByDateDesc, today } from './store';
@@ -48,6 +52,355 @@ function mean(values: number[]): number {
   if (!values.length) return 0;
   return Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10;
 }
+
+type ReportStrings = {
+  sampleName: string;
+  sampleBanner: string;
+  title: string;
+  subtitle: string;
+  period: string;
+  generated: string;
+  sourceLabel: string;
+  sourceValue: string;
+  /** `(30일)` / `(30 days)` — the day count in the header. */
+  periodLength: (days: number) => string;
+  fieldName: string;
+  fieldStage: string;
+  fieldDaysLogged: string;
+  fieldPeriodLog: string;
+  notEntered: string;
+  none: string;
+  daysLoggedValue: (logged: number, days: number) => string;
+  kpiHot: string;
+  kpiSweat: string;
+  kpiAvg: string;
+  kpiEntries: string;
+  kpiInDays: (days: number) => string;
+  kpiRated: (n: number) => string;
+  kpiOnDays: (n: number) => string;
+  h2When: string;
+  h2Symptoms: string;
+  h2Triggers: string;
+  h2Meds: string;
+  h2Cycle: string;
+  h2Notes: string;
+  h2Questions: string;
+  thSymptom: string;
+  thGroup: string;
+  thDays: string;
+  thTimes: string;
+  thAvg: string;
+  thTrigger: string;
+  thMedication: string;
+  thReminder: string;
+  thTaken: string;
+  emptySymptoms: string;
+  emptyMeds: string;
+  emptyTriggers: string;
+  emptyNotes: string;
+  omitted: (n: number) => string;
+  slotHint: (count: number, total: number, slot: string, range: string) => string;
+  slotHintNone: string;
+  trendLine: (later: string, laterDays: number, earlier: string, earlierDays: number) => string;
+  trendLineNone: string;
+  sleepLine: (
+    withHot: number,
+    sleepDays: number,
+    rateWith: number,
+    rateWithout: number,
+    otherDays: number,
+  ) => string;
+  sleepLineNone: (sleepDays: number) => string;
+  cycleLast: string;
+  cycleInWindow: string;
+  cycleAvgGap: string;
+  cycleSetting: string;
+  cycleVisits: string;
+  dayShort: (n: number) => string;
+  cycleNote: string;
+  disclaimerHead: string;
+  disclaimer1: string;
+  disclaimer2: string;
+};
+
+const RT: Record<Lang, ReportStrings> = {
+  en: {
+    sampleName: 'Sample patient',
+    sampleBanner: 'SAMPLE · Demo numbers. Not your records.',
+    title: 'Doctor Visit Summary',
+    subtitle: 'A summary of what you recorded yourself',
+    period: 'Period',
+    generated: 'Generated',
+    sourceLabel: 'Source',
+    sourceValue: 'MYON app · on-device log',
+    periodLength: (days) => ` (${days} days)`,
+    fieldName: 'Name',
+    fieldStage: 'Self-reported stage',
+    fieldDaysLogged: 'Days logged',
+    fieldPeriodLog: 'Period log',
+    notEntered: 'Not entered',
+    none: 'None',
+    daysLoggedValue: (logged, days) => `${logged} / ${days}`,
+    kpiHot: 'Hot flashes',
+    kpiSweat: 'Night sweats',
+    kpiAvg: 'Avg intensity',
+    kpiEntries: 'Symptom entries',
+    kpiInDays: (days) => `in ${days} days`,
+    kpiRated: (n) => `${n} rated`,
+    kpiOnDays: (n) => `on ${n} days`,
+    h2When: 'When hot flashes happened',
+    h2Symptoms: 'Symptoms reported',
+    h2Triggers: 'Triggers recorded',
+    h2Meds: 'Medications',
+    h2Cycle: 'Cycle',
+    h2Notes: 'Recent notes',
+    h2Questions: 'Questions for this visit',
+    thSymptom: 'Symptom',
+    thGroup: 'Group',
+    thDays: 'Days',
+    thTimes: 'Times',
+    thAvg: 'Avg',
+    thTrigger: 'Top trigger',
+    thMedication: 'Medication',
+    thReminder: 'Reminder',
+    thTaken: 'Taken, last 7 days',
+    emptySymptoms: 'No symptom entries in this period.',
+    emptyMeds: 'No medications recorded.',
+    emptyTriggers: 'No triggers recorded.',
+    emptyNotes: 'No notes.',
+    omitted: (n) => `${n} more symptom(s) omitted — the full log stays in the app.`,
+    slotHint: (count, total, slot, range) =>
+      `${count} of ${total} hot flash and night sweat entries were logged in the ${slot.toLowerCase()} (${range}).`,
+    slotHintNone: 'No hot flash or night sweat timing recorded yet.',
+    trendLine: (later, laterDays, earlier, earlierDays) =>
+      `Average hot flash intensity: ${later}/5 in the latest ${laterDays} days, ${earlier}/5 in the ${earlierDays} days before.`,
+    trendLineNone:
+      'Intensity trend: rate hot flashes 1–5. With 2+ rated entries in each half of the period, the trend appears here.',
+    sleepLine: (withHot, sleepDays, rateWith, rateWithout, otherDays) =>
+      `${withHot} of ${sleepDays} poor-sleep days (${rateWith}%) also had a hot flash or night sweat, vs ${rateWithout}% of the other ${otherDays} logged days.`,
+    sleepLineNone: (sleepDays) =>
+      `${sleepDays} days with a sleep symptom logged. Record sleep symptoms and hot flashes on 3+ days each to compare.`,
+    cycleLast: 'Last period start',
+    cycleInWindow: 'Periods in period',
+    cycleAvgGap: 'Average cycle (logged)',
+    cycleSetting: 'App cycle setting',
+    cycleVisits: 'Clinic visits logged',
+    dayShort: (n) => `${n} d`,
+    cycleNote: 'Cycle figures are logged intervals only — not for contraception or diagnosis.',
+    disclaimerHead: 'Disclaimer',
+    disclaimer1:
+      'Personal log summary for medical consultation — not a medical diagnosis. It organises entries the person typed into the app; it is not a diagnosis, treatment plan, prevention advice or a contraceptive record. Please review symptoms and any treatment decisions with a clinician.',
+    disclaimer2:
+      'MYON keeps records on this device and never sends this sheet automatically. An exported file is stored and shared only by the person who exported it.',
+  },
+  ko: {
+    sampleName: '예시 환자',
+    sampleBanner: 'SAMPLE · 예시 데이터입니다. 실제 기록이 아닙니다.',
+    title: '병원 상담용 요약',
+    subtitle: '본인이 직접 기록한 내용을 정리한 자료입니다',
+    period: '기간',
+    generated: '작성일',
+    sourceLabel: '기록 방식',
+    sourceValue: 'MYON 앱 · 기기 내 기록',
+    periodLength: (days) => ` (${days}일)`,
+    fieldName: '이름',
+    fieldStage: '자가 기재 단계',
+    fieldDaysLogged: '기록한 날',
+    fieldPeriodLog: '생리 기록',
+    notEntered: '미입력',
+    none: '없음',
+    daysLoggedValue: (logged, days) => `${logged} / ${days}일`,
+    kpiHot: '열감',
+    kpiSweat: '야간 발한',
+    kpiAvg: '평균 강도',
+    kpiEntries: '증상 기록',
+    kpiInDays: (days) => `${days}일 중`,
+    kpiRated: (n) => `강도 기록 ${n}건`,
+    kpiOnDays: (n) => `${n}일`,
+    h2When: '열감이 나타난 시간대',
+    h2Symptoms: '증상 빈도',
+    h2Triggers: '함께 기록된 요인',
+    h2Meds: '복약 기록',
+    h2Cycle: '생리 기록',
+    h2Notes: '최근 메모',
+    h2Questions: '의사에게 물어볼 것',
+    thSymptom: '증상',
+    thGroup: '분류',
+    thDays: '기록일',
+    thTimes: '횟수',
+    thAvg: '평균 강도',
+    thTrigger: '자주 함께 기록된 요인',
+    thMedication: '약 이름',
+    thReminder: '알림 시간',
+    thTaken: '최근 7일 복약률',
+    emptySymptoms: '선택한 기간에 기록된 증상이 없습니다.',
+    emptyMeds: '등록된 복약 기록이 없습니다.',
+    emptyTriggers: '기록된 유발 요인이 없습니다.',
+    emptyNotes: '메모가 없습니다.',
+    omitted: (n) => `외 ${n}종은 생략했습니다. 전체 기록은 앱에서 볼 수 있습니다.`,
+    slotHint: (count, total, slot, range) =>
+      `열감·야간 발한 ${total}건 중 ${count}건이 ${slot} 시간대(${range})에 기록됐습니다.`,
+    slotHintNone: '열감·야간 발한 시간대를 아직 기록하지 않았습니다.',
+    trendLine: (later, laterDays, earlier, earlierDays) =>
+      `열감 평균 강도: 최근 ${laterDays}일 ${later}/5, 그 전 ${earlierDays}일 ${earlier}/5.`,
+    trendLineNone:
+      '열감 강도 추이: 강도를 1~5로 남겨 주세요. 최근 기간과 그 전 기간에 각각 2건 이상 쌓이면 추이를 보여 드립니다.',
+    sleepLine: (withHot, sleepDays, rateWith, rateWithout, otherDays) =>
+      `수면 증상을 기록한 ${sleepDays}일 중 ${withHot}일(${rateWith}%)에 열감·야간 발한이 함께 기록됐고, 그렇지 않은 ${otherDays}일은 ${rateWithout}%였습니다.`,
+    sleepLineNone: (sleepDays) =>
+      `수면 증상 기록일 ${sleepDays}일 · 함께 기록된 비율을 보려면 수면 증상과 열감을 각각 3일 이상 기록해 주세요.`,
+    cycleLast: '최근 생리 시작일',
+    cycleInWindow: '기간 내 생리 기록',
+    cycleAvgGap: '평균 주기(기록 기준)',
+    cycleSetting: '앱 설정 주기',
+    cycleVisits: '병원 기록',
+    dayShort: (n) => `${n}일`,
+    cycleNote: '주기는 기록 간격일 뿐이며 피임·진단에 쓰이지 않습니다.',
+    disclaimerHead: '면책',
+    disclaimer1:
+      '이 문서는 본인이 앱에 입력한 기록을 정리한 것이며, 진단·치료·예방 또는 피임을 위한 의학적 판단이 아닙니다. 증상 해석과 치료 결정은 의료진과 상담하세요.',
+    disclaimer2:
+      'MYON은 기기 안에만 기록을 보관하며 이 문서를 자동으로 전송하지 않습니다. 내보낸 파일은 사용자가 직접 보관·전달합니다.',
+  },
+  ja: {
+    sampleName: 'サンプル患者',
+    sampleBanner: 'SAMPLE · 例示データです。実際の記録ではありません。',
+    title: '受診用サマリー',
+    subtitle: 'ご本人が記録した内容をまとめた資料です',
+    period: '期間',
+    generated: '作成日',
+    sourceLabel: '記録方法',
+    sourceValue: 'MYONアプリ · 端末内の記録',
+    periodLength: (days) => `（${days}日）`,
+    fieldName: '名前',
+    fieldStage: '自己申告のステージ',
+    fieldDaysLogged: '記録した日',
+    fieldPeriodLog: '生理の記録',
+    notEntered: '未入力',
+    none: 'なし',
+    daysLoggedValue: (logged, days) => `${logged} / ${days}日`,
+    kpiHot: 'ほてり',
+    kpiSweat: '寝汗',
+    kpiAvg: '平均の強さ',
+    kpiEntries: '症状の記録',
+    kpiInDays: (days) => `${days}日間で`,
+    kpiRated: (n) => `強さの記録 ${n}件`,
+    kpiOnDays: (n) => `${n}日`,
+    h2When: 'ほてりが起きた時間帯',
+    h2Symptoms: '症状の頻度',
+    h2Triggers: '一緒に記録されたきっかけ',
+    h2Meds: '服薬の記録',
+    h2Cycle: '生理の記録',
+    h2Notes: '最近のメモ',
+    h2Questions: '医師に聞きたいこと',
+    thSymptom: '症状',
+    thGroup: '分類',
+    thDays: '記録日',
+    thTimes: '回数',
+    thAvg: '平均の強さ',
+    thTrigger: 'よく一緒に出たきっかけ',
+    thMedication: '薬の名前',
+    thReminder: 'リマインダー',
+    thTaken: '直近7日の服薬率',
+    emptySymptoms: 'この期間に記録された症状はありません。',
+    emptyMeds: '登録された服薬はありません。',
+    emptyTriggers: '記録されたきっかけはありません。',
+    emptyNotes: 'メモはありません。',
+    omitted: (n) => `ほか${n}種類は省略しました。すべての記録はアプリで確認できます。`,
+    slotHint: (count, total, slot, range) =>
+      `ほてり・寝汗${total}件のうち${count}件が${slot}の時間帯（${range}）に記録されました。`,
+    slotHintNone: 'ほてり・寝汗の時間帯はまだ記録されていません。',
+    trendLine: (later, laterDays, earlier, earlierDays) =>
+      `ほてりの平均の強さ：最近${laterDays}日は${later}/5、その前の${earlierDays}日は${earlier}/5。`,
+    trendLineNone:
+      'ほてりの強さの推移：強さを1〜5で記録してください。期間の前半・後半にそれぞれ2件以上たまると推移が表示されます。',
+    sleepLine: (withHot, sleepDays, rateWith, rateWithout, otherDays) =>
+      `睡眠の症状を記録した${sleepDays}日のうち${withHot}日（${rateWith}%）にほてり・寝汗も記録され、そうでない${otherDays}日は${rateWithout}%でした。`,
+    sleepLineNone: (sleepDays) =>
+      `睡眠の症状の記録日は${sleepDays}日です。睡眠の症状とほてりをそれぞれ3日以上記録すると比較できます。`,
+    cycleLast: '直近の生理開始日',
+    cycleInWindow: '期間内の生理記録',
+    cycleAvgGap: '平均周期（記録から）',
+    cycleSetting: 'アプリの周期設定',
+    cycleVisits: '通院の記録',
+    dayShort: (n) => `${n}日`,
+    cycleNote: '周期は記録の間隔であり、避妊や診断には使えません。',
+    disclaimerHead: '免責',
+    disclaimer1:
+      'この資料はご本人がアプリに入力した記録を整理したもので、診断・治療・予防、または避妊のための医学的判断ではありません。症状の解釈や治療の決定は医療者にご相談ください。',
+    disclaimer2:
+      'MYONは記録を端末内にのみ保管し、この資料を自動送信することはありません。書き出したファイルはご本人が保管・共有するものです。',
+  },
+  zh: {
+    sampleName: '示例患者',
+    sampleBanner: 'SAMPLE · 示例数据，不是你的记录。',
+    title: '就诊摘要',
+    subtitle: '这是你本人记录内容的整理',
+    period: '期间',
+    generated: '生成日期',
+    sourceLabel: '记录来源',
+    sourceValue: 'MYON 应用 · 设备内记录',
+    periodLength: (days) => `（${days} 天）`,
+    fieldName: '姓名',
+    fieldStage: '自述阶段',
+    fieldDaysLogged: '记录天数',
+    fieldPeriodLog: '月经记录',
+    notEntered: '未填写',
+    none: '无',
+    daysLoggedValue: (logged, days) => `${logged} / ${days} 天`,
+    kpiHot: '潮热',
+    kpiSweat: '盗汗',
+    kpiAvg: '平均强度',
+    kpiEntries: '症状记录',
+    kpiInDays: (days) => `${days} 天内`,
+    kpiRated: (n) => `强度记录 ${n} 条`,
+    kpiOnDays: (n) => `${n} 天`,
+    h2When: '潮热出现的时段',
+    h2Symptoms: '症状频次',
+    h2Triggers: '同时记录的诱因',
+    h2Meds: '用药记录',
+    h2Cycle: '月经记录',
+    h2Notes: '最近的备注',
+    h2Questions: '想问医生的问题',
+    thSymptom: '症状',
+    thGroup: '分类',
+    thDays: '记录日',
+    thTimes: '次数',
+    thAvg: '平均强度',
+    thTrigger: '最常同现的诱因',
+    thMedication: '药品名称',
+    thReminder: '提醒时间',
+    thTaken: '最近 7 天依从率',
+    emptySymptoms: '此期间没有症状记录。',
+    emptyMeds: '没有登记用药。',
+    emptyTriggers: '没有诱因记录。',
+    emptyNotes: '没有备注。',
+    omitted: (n) => `其余 ${n} 种已省略，完整记录可在应用中查看。`,
+    slotHint: (count, total, slot, range) =>
+      `${total} 条潮热和盗汗记录中，有 ${count} 条记录在${slot}（${range}）。`,
+    slotHintNone: '还没有记录潮热和盗汗的时段。',
+    trendLine: (later, laterDays, earlier, earlierDays) =>
+      `潮热平均强度：最近 ${laterDays} 天为 ${later}/5，此前 ${earlierDays} 天为 ${earlier}/5。`,
+    trendLineNone:
+      '潮热强度趋势：请用 1–5 记录强度。当前后半段和前半段各有 2 条以上强度记录时，这里会显示趋势。',
+    sleepLine: (withHot, sleepDays, rateWith, rateWithout, otherDays) =>
+      `记录睡眠症状的 ${sleepDays} 天中有 ${withHot} 天（${rateWith}%）同时记录了潮热或盗汗，其余 ${otherDays} 天为 ${rateWithout}%。`,
+    sleepLineNone: (sleepDays) =>
+      `睡眠症状记录 ${sleepDays} 天。各记录 3 天以上的睡眠症状和潮热后即可比较。`,
+    cycleLast: '最近一次月经开始日',
+    cycleInWindow: '期间内的月经记录',
+    cycleAvgGap: '平均周期（按记录）',
+    cycleSetting: '应用周期设置',
+    cycleVisits: '就诊记录',
+    dayShort: (n) => `${n} 天`,
+    cycleNote: '周期只是记录之间的间隔，不能用于避孕或诊断。',
+    disclaimerHead: '免责声明',
+    disclaimer1:
+      '本文档整理的是本人在应用中输入的内容，不是诊断、治疗方案、预防建议，也不能作为避孕记录。症状的解读和治疗决定请咨询医生。',
+    disclaimer2:
+      'MYON 只在设备内保存记录，不会自动发送本文档。导出的文件由导出者自行保存和转交。',
+  },
+};
 
 type SymptomRow = {
   id: string;
@@ -136,17 +489,20 @@ export function buildDoctorReportHtml(
   days: number,
   options: ReportOptions = {},
 ): string {
-  const ko = lang === 'ko';
+  const s = RT[lang] ?? RT.en;
   const ins = computeInsights(data.symptomLogs, days);
   const rows = symptomRows(ins.logs);
   const bars = slotBars(ins.logs);
   const barMax = Math.max(1, ...bars.map((b) => b.count));
   const cycle = cycleSummary(data.records, days);
-  const stage = MENO_STAGES.find((s) => s.id === data.settings.menoStage);
-  const name = options.sample ? (ko ? '예시 환자' : 'Sample patient') : data.settings.displayName.trim();
+  const stage = MENO_STAGES.find((m) => m.id === data.settings.menoStage);
+  const name = options.sample ? s.sampleName : data.settings.displayName.trim();
   const notes = sortByDateDesc(ins.logs.filter((l) => l.note.trim()))
     .slice(0, 5)
-    .map((l) => `<li><b>${esc(formatDate(l.date, lang))}</b> · ${esc(symptomLabel(lang, l.symptomId))} — ${esc(l.note.trim())}</li>`)
+    .map(
+      (l) =>
+        `<li><b>${esc(formatDate(l.date, lang))}</b> · ${esc(symptomLabel(lang, l.symptomId))} — ${esc(l.note.trim())}</li>`,
+    )
     .join('');
   const sleepLogs = ins.logs.filter((l) => SLEEP_SYMPTOMS.includes(l.symptomId));
   const sleepDays = new Set(sleepLogs.map((l) => l.date)).size;
@@ -160,12 +516,12 @@ export function buildDoctorReportHtml(
   const symptomTable = rows.length
     ? `<table>
         <thead><tr>
-          <th style="width:30%">${ko ? '증상' : 'Symptom'}</th>
-          <th style="width:14%">${ko ? '분류' : 'Group'}</th>
-          <th class="num" style="width:9%">${ko ? '기록일' : 'Days'}</th>
-          <th class="num" style="width:8%">${ko ? '횟수' : 'Times'}</th>
-          <th class="num" style="width:14%">${ko ? '평균 강도' : 'Avg'}</th>
-          <th style="width:25%">${ko ? '자주 함께 기록된 요인' : 'Top trigger'}</th>
+          <th style="width:30%">${esc(s.thSymptom)}</th>
+          <th style="width:14%">${esc(s.thGroup)}</th>
+          <th class="num" style="width:9%">${esc(s.thDays)}</th>
+          <th class="num" style="width:8%">${esc(s.thTimes)}</th>
+          <th class="num" style="width:14%">${esc(s.thAvg)}</th>
+          <th style="width:25%">${esc(s.thTrigger)}</th>
         </tr></thead>
         <tbody>${rows
           .slice(0, 14)
@@ -181,14 +537,14 @@ export function buildDoctorReportHtml(
           )
           .join('')}</tbody>
       </table>`
-    : `<div class="empty">${ko ? '선택한 기간에 기록된 증상이 없습니다.' : 'No symptom entries in this period.'}</div>`;
+    : `<div class="empty">${esc(s.emptySymptoms)}</div>`;
 
   const medicationTable = data.medicines.length
     ? `<table>
         <thead><tr>
-          <th style="width:44%">${ko ? '약 이름' : 'Medication'}</th>
-          <th class="num">${ko ? '알림 시간' : 'Reminder'}</th>
-          <th class="num">${ko ? '최근 7일 복약률' : 'Taken, last 7 days'}</th>
+          <th style="width:44%">${esc(s.thMedication)}</th>
+          <th class="num">${esc(s.thReminder)}</th>
+          <th class="num">${esc(s.thTaken)}</th>
         </tr></thead>
         <tbody>${data.medicines
           .map(
@@ -200,7 +556,11 @@ export function buildDoctorReportHtml(
           )
           .join('')}</tbody>
       </table>`
-    : `<div class="empty">${ko ? '등록된 복약 기록이 없습니다.' : 'No medications recorded.'}</div>`;
+    : `<div class="empty">${esc(s.emptyMeds)}</div>`;
+
+  const topSlotRange = ins.topSlot
+    ? TIME_SLOTS.find((slot) => slot.id === ins.topSlot!.id)?.range[lang]
+    : undefined;
 
   const slotBlock = `<div class="slots">${bars
     .map(
@@ -213,52 +573,50 @@ export function buildDoctorReportHtml(
     .join('')}</div>
     <div class="slotHint">${
       ins.topSlot
-        ? ko
-          ? `열감·야간 발한 ${ins.topSlot.total}건 중 ${ins.topSlot.count}건이 ${slotLabel('ko', ins.topSlot.id)} 시간대(${TIME_SLOTS.find((s) => s.id === ins.topSlot!.id)?.range.ko})에 기록됐습니다.`
-          : `${ins.topSlot.count} of ${ins.topSlot.total} hot flash and night sweat entries were logged in the ${slotLabel('en', ins.topSlot.id).toLowerCase()} (${TIME_SLOTS.find((s) => s.id === ins.topSlot!.id)?.range.en}).`
-        : ko
-          ? '열감·야간 발한 시간대를 아직 기록하지 않았습니다.'
-          : 'No hot flash or night sweat timing recorded yet.'
+        ? esc(
+            s.slotHint(
+              ins.topSlot.count,
+              ins.topSlot.total,
+              slotLabel(lang, ins.topSlot.id),
+              topSlotRange ?? '',
+            ),
+          )
+        : esc(s.slotHintNone)
     }</div>`;
 
   const trendLine = ins.intensityTrend
-    ? ko
-      ? `열감 평균 강도: 최근 ${Math.ceil(days / 2)}일 ${ins.intensityTrend.later}/5, 그 전 ${Math.floor(days / 2)}일 ${ins.intensityTrend.earlier}/5.`
-      : `Average hot flash intensity: ${ins.intensityTrend.later}/5 in the latest ${Math.ceil(days / 2)} days, ${ins.intensityTrend.earlier}/5 in the ${Math.floor(days / 2)} days before.`
-    : ko
-      ? '열감 강도 추이: 강도를 1~5로 남겨 주세요. 최근 기간과 그 전 기간에 각각 2건 이상 쌓이면 추이를 보여 드립니다.'
-      : 'Intensity trend: rate hot flashes 1–5. With 2+ rated entries in each half of the period, the trend appears here.';
+    ? s.trendLine(
+        String(ins.intensityTrend.later),
+        Math.ceil(days / 2),
+        String(ins.intensityTrend.earlier),
+        Math.floor(days / 2),
+      )
+    : s.trendLineNone;
 
   const sleepLine = ins.sleepLink
-    ? ko
-      ? `수면 증상을 기록한 ${ins.sleepLink.sleepDays}일 중 ${ins.sleepLink.sleepDaysWithHot}일(${ins.sleepLink.rateWith}%)에 열감·야간 발한이 함께 기록됐고, 그렇지 않은 날은 ${ins.sleepLink.rateWithout}%였습니다.`
-      : `${ins.sleepLink.sleepDaysWithHot} of ${ins.sleepLink.sleepDays} poor-sleep days (${ins.sleepLink.rateWith}%) also had a hot flash or night sweat, vs ${ins.sleepLink.rateWithout}% of other logged days.`
-    : ko
-      ? `수면 증상 기록일 ${sleepDays}일 · 함께 기록된 비율을 보려면 수면 증상과 열감을 각각 3일 이상 기록해 주세요.`
-      : `${sleepDays} days with a sleep symptom logged. Record sleep symptoms and hot flashes on 3+ days each to compare.`;
+    ? s.sleepLine(
+        ins.sleepLink.sleepDaysWithHot,
+        ins.sleepLink.sleepDays,
+        ins.sleepLink.rateWith,
+        ins.sleepLink.rateWithout,
+        ins.sleepLink.otherDays,
+      )
+    : s.sleepLineNone(sleepDays);
 
   const triggerList = ins.topTriggers.length
     ? ins.topTriggers
-        .map(
-          (t) =>
-            `<span class="pill">${esc(triggerLabel(lang, t.id))} <b>${t.count}</b></span>`,
-        )
+        .map((t) => `<span class="pill">${esc(triggerLabel(lang, t.id))} <b>${t.count}</b></span>`)
         .join('')
-    : `<span class="muted">${ko ? '기록된 유발 요인이 없습니다.' : 'No triggers recorded.'}</span>`;
+    : `<span class="muted">${esc(s.emptyTriggers)}</span>`;
 
-  const title = ko ? '병원 상담용 요약' : 'Doctor Visit Summary';
-  const subtitle = ko
-    ? '본인이 직접 기록한 내용을 정리한 자료입니다'
-    : 'A summary of what you recorded yourself';
-
-  return `<!doctype html><html lang="${ko ? 'ko' : 'en'}"><head><meta charset="utf-8" />
-<title>MYON · ${esc(title)}</title>
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8" />
+<title>MYON · ${esc(s.title)}</title>
 <style>
   @page { size: A4; margin: 13mm 12mm 11mm; }
   * { box-sizing: border-box; }
   html, body { margin:0; padding:0; }
   body {
-    font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", Helvetica, Arial, sans-serif;
+    font-family: -apple-system, "Apple SD Gothic Neo", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans KR", "Noto Sans CJK JP", "Noto Sans CJK SC", "Microsoft YaHei", "Malgun Gothic", Helvetica, Arial, sans-serif;
     color:#2B3A33; font-size:10.5px; line-height:1.5; background:#FFFFFF; padding: 2mm 0;
     width: 186mm; margin: 0 auto; -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
@@ -309,47 +667,43 @@ export function buildDoctorReportHtml(
   footer { margin-top:14px; border-top:1px solid #E4EAE1; padding-top:7px; font-size:8.5px; color:#7C8A83; line-height:1.6; }
   footer b { color:#5A6B63; }
 </style></head><body>
-  ${options.sample ? `<div class="sampleBanner">SAMPLE · ${ko ? '예시 데이터입니다. 실제 기록이 아닙니다.' : 'Demo numbers. Not your records.'}</div>` : ''}
+  ${options.sample ? `<div class="sampleBanner">${esc(s.sampleBanner)}</div>` : ''}
   <header>
     <div>
       <div class="brand">MYON · Midlife Daily Care</div>
-      <h1>${esc(title)}</h1>
-      <div class="sub">${esc(subtitle)}</div>
+      <h1>${esc(s.title)}</h1>
+      <div class="sub">${esc(s.subtitle)}</div>
     </div>
     <div class="meta">
-      ${ko ? '기간' : 'Period'}: <b>${esc(formatDate(ins.from, lang))} – ${esc(formatDate(ins.to, lang))}</b> (${days}${ko ? '일' : ' days'})<br/>
-      ${ko ? '작성일' : 'Generated'}: ${esc(formatDate(today(), lang))}<br/>
-      ${ko ? '기록 방식' : 'Source'}: ${ko ? 'MYON 앱 · 기기 내 기록' : 'MYON app · on-device log'}
+      ${esc(s.period)}: <b>${esc(formatDate(ins.from, lang))} – ${esc(formatDate(ins.to, lang))}</b>${esc(s.periodLength(days))}<br/>
+      ${esc(s.generated)}: ${esc(formatDate(today(), lang))}<br/>
+      ${esc(s.sourceLabel)}: ${esc(s.sourceValue)}
     </div>
   </header>
 
   <div class="patient">
-    <div class="field"><div class="k">${ko ? '이름' : 'Name'}</div><div class="v">${esc(name || (ko ? '미입력' : 'Not entered'))}</div></div>
-    <div class="field"><div class="k">${ko ? '자가 기재 단계' : 'Self-reported stage'}</div><div class="v">${esc((stage ? stage.label[lang] : '') || (ko ? '미입력' : 'Not entered'))}</div></div>
-    <div class="field"><div class="k">${ko ? '기록한 날' : 'Days logged'}</div><div class="v">${ins.loggedDays} / ${days}${ko ? '일' : ''}</div></div>
-    <div class="field"><div class="k">${ko ? '생리 기록' : 'Period log'}</div><div class="v">${cycle.last ? esc(formatDate(cycle.last, lang)) : ko ? '없음' : 'None'}</div></div>
+    <div class="field"><div class="k">${esc(s.fieldName)}</div><div class="v">${esc(name || s.notEntered)}</div></div>
+    <div class="field"><div class="k">${esc(s.fieldStage)}</div><div class="v">${esc((stage ? stage.label[lang] : '') || s.notEntered)}</div></div>
+    <div class="field"><div class="k">${esc(s.fieldDaysLogged)}</div><div class="v">${esc(s.daysLoggedValue(ins.loggedDays, days))}</div></div>
+    <div class="field"><div class="k">${esc(s.fieldPeriodLog)}</div><div class="v">${cycle.last ? esc(formatDate(cycle.last, lang)) : esc(s.none)}</div></div>
   </div>
 
   <div class="kpis">
-    ${kpi(ko ? '열감' : 'Hot flashes', String(ins.hotFlash), ko ? `${days}일 중` : `in ${days} days`)}
-    ${kpi(ko ? '야간 발한' : 'Night sweats', String(ins.nightSweat), ko ? `${days}일 중` : `in ${days} days`)}
-    ${kpi(ko ? '평균 강도' : 'Avg intensity', ins.avgIntensity ? `${ins.avgIntensity}/5` : '—', ko ? `강도 기록 ${ins.ratedCount}건` : `${ins.ratedCount} rated`)}
-    ${kpi(ko ? '증상 기록' : 'Symptom entries', String(ins.totalCount), ko ? `${ins.loggedDays}일` : `on ${ins.loggedDays} days`)}
+    ${kpi(s.kpiHot, String(ins.hotFlash), s.kpiInDays(days))}
+    ${kpi(s.kpiSweat, String(ins.nightSweat), s.kpiInDays(days))}
+    ${kpi(s.kpiAvg, ins.avgIntensity ? `${ins.avgIntensity}/5` : '—', s.kpiRated(ins.ratedCount))}
+    ${kpi(s.kpiEntries, String(ins.totalCount), s.kpiOnDays(ins.loggedDays))}
   </div>
 
-  <h2>${ko ? '열감이 나타난 시간대' : 'When hot flashes happened'}</h2>
+  <h2>${esc(s.h2When)}</h2>
   ${slotBlock}
   <div class="line">${esc(trendLine)}</div>
 
-  <h2>${ko ? '증상 빈도' : 'Symptoms reported'}</h2>
+  <h2>${esc(s.h2Symptoms)}</h2>
   ${symptomTable}
-  ${
-    rows.length > 14
-      ? `<div class="line muted">${ko ? `외 ${rows.length - 14}종은 생략했습니다. 전체 기록은 앱에서 볼 수 있습니다.` : `${rows.length - 14} more symptom(s) omitted — the full log stays in the app.`}</div>`
-      : ''
-  }
+  ${rows.length > 14 ? `<div class="line muted">${esc(s.omitted(rows.length - 14))}</div>` : ''}
 
-  <h2>${ko ? '함께 기록된 요인' : 'Triggers recorded'}</h2>
+  <h2>${esc(s.h2Triggers)}</h2>
   <div>${triggerList}</div>
   <div class="line">${esc(sleepLine)}</div>
 
@@ -357,34 +711,33 @@ export function buildDoctorReportHtml(
 
   <div class="two">
     <div>
-      <h2>${ko ? '복약 기록' : 'Medications'}</h2>
+      <h2>${esc(s.h2Meds)}</h2>
       ${medicationTable}
     </div>
     <div>
-      <h2>${ko ? '생리 기록' : 'Cycle'}</h2>
+      <h2>${esc(s.h2Cycle)}</h2>
       <table>
         <tbody>
-          <tr><td class="muted">${ko ? '최근 생리 시작일' : 'Last period start'}</td><td class="num">${cycle.last ? esc(formatDate(cycle.last, lang)) : '—'}</td></tr>
-          <tr><td class="muted">${ko ? '기간 내 생리 기록' : 'Periods in period'}</td><td class="num">${cycle.inWindow}</td></tr>
-          <tr><td class="muted">${ko ? '평균 주기(기록 기준)' : 'Average cycle (logged)'}</td><td class="num">${cycle.avgGap ? `${cycle.avgGap}${ko ? '일' : ' d'}` : '—'}</td></tr>
-          <tr><td class="muted">${ko ? '앱 설정 주기' : 'App cycle setting'}</td><td class="num">${data.settings.cycleDays}${ko ? '일' : ' d'} · ${data.settings.periodDays}${ko ? '일' : ' d'}</td></tr>
-          <tr><td class="muted">${ko ? '병원 기록' : 'Clinic visits logged'}</td><td class="num">${appts.length}</td></tr>
+          <tr><td class="muted">${esc(s.cycleLast)}</td><td class="num">${cycle.last ? esc(formatDate(cycle.last, lang)) : '—'}</td></tr>
+          <tr><td class="muted">${esc(s.cycleInWindow)}</td><td class="num">${cycle.inWindow}</td></tr>
+          <tr><td class="muted">${esc(s.cycleAvgGap)}</td><td class="num">${cycle.avgGap ? esc(s.dayShort(cycle.avgGap)) : '—'}</td></tr>
+          <tr><td class="muted">${esc(s.cycleSetting)}</td><td class="num">${esc(s.dayShort(data.settings.cycleDays))} · ${esc(s.dayShort(data.settings.periodDays))}</td></tr>
+          <tr><td class="muted">${esc(s.cycleVisits)}</td><td class="num">${appts.length}</td></tr>
         </tbody>
       </table>
-      <div class="line muted">${ko ? '주기는 기록 간격일 뿐이며 피임·진단에 쓰이지 않습니다.' : 'Cycle figures are logged intervals only — not for contraception or diagnosis.'}</div>
+      <div class="line muted">${esc(s.cycleNote)}</div>
     </div>
   </div>
 
-  <h2>${ko ? '최근 메모' : 'Recent notes'}</h2>
-  ${notes ? `<ul class="notes">${notes}</ul>` : `<div class="empty">${ko ? '메모가 없습니다.' : 'No notes.'}</div>`}
+  <h2>${esc(s.h2Notes)}</h2>
+  ${notes ? `<ul class="notes">${notes}</ul>` : `<div class="empty">${esc(s.emptyNotes)}</div>`}
 
-  <h2>${ko ? '의사에게 물어볼 것' : 'Questions for this visit'}</h2>
+  <h2>${esc(s.h2Questions)}</h2>
   <div class="ruled"><div></div><div></div><div></div></div>
 
   <footer>
-    <b>${ko ? '면책' : 'Disclaimer'}</b> · Personal log summary for medical consultation — not a medical diagnosis.<br/>
-    ${ko ? '이 문서는 본인이 앱에 입력한 기록을 정리한 것이며, 진단·치료·예방 또는 피임을 위한 의학적 판단이 아닙니다. 증상 해석과 치료 결정은 의료진과 상담하세요.' : 'This sheet organises entries the person typed into the app. It is not a diagnosis, treatment plan, prevention advice or a contraceptive record. Please review symptoms and any treatment decisions with a clinician.'}<br/>
-    ${ko ? 'MYON은 기기 안에만 기록을 보관하며 이 문서를 자동으로 전송하지 않습니다. 내보낸 파일은 사용자가 직접 보관·전달합니다.' : 'MYON keeps records on this device and never sends this sheet automatically. An exported file is stored and shared only by the person who exported it.'}
+    <b>${esc(s.disclaimerHead)}</b> · ${esc(s.disclaimer1)}<br/>
+    ${esc(s.disclaimer2)}
   </footer>
 </body></html>`;
 }
@@ -401,7 +754,7 @@ export type { Insights };
  * Demo records for the free "sample report" preview: 30 days of plausible entries
  * with a fixed pattern (no randomness, so the preview never shifts between builds).
  */
-export function buildSampleData(ref = today()): Data {
+export function buildSampleData(ref = today(), lang: Lang = 'en'): Data {
   const pattern: [number, string, number, string, string[]][] = [
     // [day offset from (ref-30), symptom, intensity, time, triggers]
     [1, 'hot_flash', 3, '22:40', ['caffeine']],
@@ -438,11 +791,29 @@ export function buildSampleData(ref = today()): Data {
     [30, 'hot_flash', 1, '12:10', []],
   ];
 
-  const sampleNotes: Record<number, string> = {
-    2: 'Woke up soaked at 3am and changed the bedding.',
-    7: 'Flush during a meeting, about five minutes long.',
-    18: 'Rode it out with slow breathing, no change of clothes.',
+  const sampleNotesByLang: Record<Lang, Record<number, string>> = {
+    en: {
+      2: 'Woke up soaked at 3am and changed the bedding.',
+      7: 'Flush during a meeting, about five minutes long.',
+      18: 'Rode it out with slow breathing, no change of clothes.',
+    },
+    ko: {
+      2: '새벽 3시에 땀에 젖어 깨어 침구를 갈았어요.',
+      7: '회의 중 열감, 5분 정도 지속.',
+      18: '천천히 호흡하며 넘겼고 옷은 갈아입지 않았어요.',
+    },
+    ja: {
+      2: '深夜3時に汗で目が覚めて寝具を替えました。',
+      7: '会議中にほてり、5分ほど続きました。',
+      18: 'ゆっくり呼吸してやり過ごし、着替えは不要でした。',
+    },
+    zh: {
+      2: '凌晨 3 点汗湿醒来，换了床品。',
+      7: '开会时潮热，持续约五分钟。',
+      18: '慢慢呼吸度过了，没有换衣服。',
+    },
   };
+  const sampleNotes = sampleNotesByLang[lang] ?? sampleNotesByLang.en;
 
   const symptomLogs: SymptomLog[] = pattern.map(([offset, symptomId, intensity, time, triggers], i) => ({
     id: `sample-${i}`,

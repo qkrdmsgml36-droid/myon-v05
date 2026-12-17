@@ -1,12 +1,20 @@
-// MYON v0.5 — internationalisation.
-// English is the default; Korean is selected automatically when the device language
-// is Korean (or when the user picks it in Settings). Every user-facing string in the
-// app, including notifications, belongs here — no string literals in screens.
+// MYON v0.7 — internationalisation (English / Korean / Japanese / Chinese).
+// English is the default; Korean, Japanese or Chinese is selected automatically when
+// the device language is one of them (or when the user picks it in Settings). Every
+// user-facing string in the app, including notifications and the doctor PDF, belongs
+// here — no string literals in screens.
+//
+// The four dictionaries are kept in separate files so each language can be reviewed
+// on its own: `i18n.ja.ts` and `i18n.zh.ts` export the same `Dict` shape as `en`/`ko`
+// below, so a missing key is a `tsc` error rather than a silent English fallback.
 //
 // Medical wording is re-written per language rather than translated word for word
 // (see design §6): the app never claims to diagnose, treat or prevent pregnancy.
 
-export type Lang = 'en' | 'ko';
+import { ja } from './i18n.ja';
+import { zh } from './i18n.zh';
+
+export type Lang = 'en' | 'ko' | 'ja' | 'zh';
 export type LocaleSetting = 'auto' | Lang;
 
 const en = {
@@ -40,6 +48,7 @@ const en = {
   'common.locked': 'Pro',
   'common.perDay': '/day',
   'common.saveFailed': 'Could not save on this device. Please check storage.',
+  'common.minuteUnit': ' min',
 
   'tab.home': 'Home',
   'tab.care': 'Care',
@@ -268,6 +277,8 @@ const en = {
   'settings.languageAuto': 'Match device',
   'settings.languageEn': 'English',
   'settings.languageKo': '한국어',
+  'settings.languageJa': '日本語',
+  'settings.languageZh': '中文',
   'settings.subscription': 'Subscription',
   'settings.currentFree': 'Free plan',
   'settings.currentPro': 'MYON Pro',
@@ -352,6 +363,7 @@ const en = {
   'symptom.pick': 'What did you notice?',
   'symptom.intensity': 'Intensity (optional)',
   'symptom.intensityHint': '1 = mild, 5 = severe',
+  'symptom.intensityNotSet': 'Intensity not set',
   'symptom.triggers': 'Possible triggers (optional)',
   'symptom.time': 'Time (HH:MM)',
   'symptom.note': 'Note',
@@ -399,6 +411,9 @@ const en = {
   'notif.trialBody': 'Pro continues at {price}/year. Manage anytime in Settings.',
   'notif.channelMed': 'Medication reminders',
   'notif.channelBreath': 'Breathing reminders',
+
+  'report.printBar': 'Tap Print to save as PDF',
+  'report.print': 'Print',
 } as const;
 
 export type I18nKey = keyof typeof en;
@@ -435,6 +450,7 @@ const ko: Dict = {
   'common.locked': 'Pro',
   'common.perDay': '/일',
   'common.saveFailed': '기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.',
+  'common.minuteUnit': '분',
 
   'tab.home': '홈',
   'tab.care': '케어',
@@ -663,6 +679,8 @@ const ko: Dict = {
   'settings.languageAuto': '기기 언어',
   'settings.languageEn': 'English',
   'settings.languageKo': '한국어',
+  'settings.languageJa': '日本語',
+  'settings.languageZh': '中文',
   'settings.subscription': '구독',
   'settings.currentFree': '무료 플랜',
   'settings.currentPro': '마이온 Pro',
@@ -747,6 +765,7 @@ const ko: Dict = {
   'symptom.pick': '어떤 증상이 있었나요?',
   'symptom.intensity': '강도 (선택)',
   'symptom.intensityHint': '1 = 약함, 5 = 심함',
+  'symptom.intensityNotSet': '강도 미입력',
   'symptom.triggers': '생각나는 요인 (선택)',
   'symptom.time': '시간 (HH:MM)',
   'symptom.note': '메모',
@@ -794,9 +813,16 @@ const ko: Dict = {
   'notif.trialBody': 'Pro는 연 {price}로 이어집니다. 설정에서 언제든 관리하세요.',
   'notif.channelMed': '복약 알림',
   'notif.channelBreath': '호흡 알림',
+
+  'report.printBar': '인쇄하려면 인쇄 버튼을 누르세요',
+  'report.print': '인쇄',
 };
 
-const dicts: Record<Lang, Dict> = { en, ko };
+const dicts: Record<Lang, Dict> = { en, ko, ja, zh };
+
+/** Exposed for the offline self-check (`tools/preview.ts`): every language must carry
+ *  the same keys, and no value may be empty. */
+export const DICTS: Record<Lang, Dict> = dicts;
 
 export function translate(lang: Lang, key: I18nKey, vars?: Record<string, string | number>): string {
   const raw = dicts[lang][key] ?? en[key] ?? key;
@@ -807,6 +833,16 @@ export function translate(lang: Lang, key: I18nKey, vars?: Record<string, string
   );
 }
 
+/** Maps a device language tag onto one of the four dictionaries. */
+function langFromCode(code: string): Lang | null {
+  const low = code.toLowerCase();
+  if (low.startsWith('ko')) return 'ko';
+  if (low.startsWith('ja')) return 'ja';
+  if (low.startsWith('zh')) return 'zh';
+  if (low.startsWith('en')) return 'en';
+  return null;
+}
+
 /** Device language, used when Settings is on "Match device". */
 export function detectDeviceLang(): Lang {
   try {
@@ -815,13 +851,15 @@ export function detectDeviceLang(): Lang {
     const Localization = require('expo-localization');
     const locales = Localization.getLocales?.() ?? [];
     const code = locales[0]?.languageCode ?? '';
-    if (code === 'ko') return 'ko';
+    const found = langFromCode(code);
+    if (found) return found;
   } catch {
     // fall through to Intl
   }
   try {
     const intl = new Intl.DateTimeFormat().resolvedOptions().locale;
-    if (intl.toLowerCase().startsWith('ko')) return 'ko';
+    const found = langFromCode(intl);
+    if (found) return found;
   } catch {
     // ignore
   }
@@ -832,21 +870,41 @@ export function resolveLang(setting: LocaleSetting): Lang {
   return setting === 'auto' ? detectDeviceLang() : setting;
 }
 
+const INTL_LOCALES: Record<Lang, string> = {
+  en: 'en-US',
+  ko: 'ko-KR',
+  ja: 'ja-JP',
+  zh: 'zh-CN',
+};
+
 export function intlLocale(lang: Lang): string {
-  return lang === 'ko' ? 'ko-KR' : 'en-US';
+  return INTL_LOCALES[lang] ?? 'en-US';
 }
 
 /** Emergency numbers by language/region — the design asks for localized SOS. */
 export function emergencyNumbers(lang: Lang): { label: string; number: string }[] {
-  return lang === 'ko'
-    ? [
-        { label: '119', number: '119' },
-        { label: '112', number: '112' },
-      ]
-    : [
-        { label: '911', number: '911' },
-        { label: '988', number: '988' },
-      ];
+  if (lang === 'ko') {
+    return [
+      { label: '119', number: '119' },
+      { label: '112', number: '112' },
+    ];
+  }
+  if (lang === 'ja') {
+    return [
+      { label: '119', number: '119' },
+      { label: '110', number: '110' },
+    ];
+  }
+  if (lang === 'zh') {
+    return [
+      { label: '120', number: '120' },
+      { label: '110', number: '110' },
+    ];
+  }
+  return [
+    { label: '911', number: '911' },
+    { label: '988', number: '988' },
+  ];
 }
 
 export type Translator = (key: I18nKey, vars?: Record<string, string | number>) => string;

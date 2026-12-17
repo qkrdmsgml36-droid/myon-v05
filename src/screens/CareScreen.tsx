@@ -165,7 +165,7 @@ function BreathSection() {
           kind: 'breath',
           date: today(),
           title: `${t('breath.title')} · ${pattern.label}`,
-          note: `${minutes}${lang === 'ko' ? '분' : ' min'}`,
+          note: `${minutes}${t('common.minuteUnit')}`,
           createdAt: new Date().toISOString(),
         },
         ...current.records,

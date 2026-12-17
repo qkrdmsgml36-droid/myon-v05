@@ -195,45 +195,184 @@ export function computeInsights(logs: SymptomLog[], days: number, ref = today())
 /**
  * Turns computed numbers into the three or four sentences the Insight cards show.
  * Kept here (not in the screen) so the same wording can feed the PDF summary.
+ *
+ * Each language owns its own sentence shapes (v0.7): Korean, Japanese and Chinese
+ * put the number and the particle in different places, so translating the English
+ * templates word for word would read like a machine. The numbers are always the
+ * person's own logged values.
  */
+
+type Phrase = {
+  loggingHead: (logged: number, days: number) => string;
+  loggingDetail: (count: number, hot: number, sweat: number) => string;
+  timingHead: (slot: string, range: string) => string;
+  timingDetail: (count: number, total: number) => string;
+  intensityEased: string;
+  intensityRose: string;
+  intensitySteady: string;
+  intensityHead: (dir: string) => string;
+  intensityDetail: (
+    later: string,
+    laterDays: number,
+    earlier: string,
+    earlierDays: number,
+    delta: string,
+  ) => string;
+  sleepPaired: string;
+  sleepClose: string;
+  sleepOther: string;
+  sleepDetail: (
+    withHot: number,
+    sleepDays: number,
+    rateWith: number,
+    rateWithout: number,
+    otherDays: number,
+  ) => string;
+  triggerHead: (name: string) => string;
+  triggerDetail: (count: number, rest: string) => string;
+  triggerNone: string;
+  topHead: (name: string) => string;
+  topDetail: (count: number, avg: number | null) => string;
+};
+
+const PHRASES: Record<Lang, Phrase> = {
+  en: {
+    loggingHead: (logged, days) => `${logged} of ${days} days logged`,
+    loggingDetail: (count, hot, sweat) =>
+      `${count} symptom entries · ${hot} hot flashes · ${sweat} night sweats`,
+    timingHead: (slot, range) => `Most often in the ${slot.toLowerCase()} (${range})`,
+    timingDetail: (count, total) =>
+      `${count} of ${total} hot flash and night sweat entries fell in this window.`,
+    intensityEased: 'eased',
+    intensityRose: 'rose',
+    intensitySteady: 'held steady',
+    intensityHead: (dir) => `Hot flash intensity ${dir}`,
+    intensityDetail: (later, laterDays, earlier, earlierDays, delta) =>
+      `Average ${later}/5 in the last ${laterDays} days vs ${earlier}/5 in the ${earlierDays} days before (${delta}).`,
+    sleepPaired: 'Hot flashes came with poor-sleep days',
+    sleepClose: 'Sleep and hot flashes look similar',
+    sleepOther: 'Hot flashes were more frequent on non-sleep days',
+    sleepDetail: (withHot, sleepDays, rateWith, rateWithout, otherDays) =>
+      `${withHot} of ${sleepDays} poor-sleep days (${rateWith}%) also had a hot flash or night sweat, vs ${rateWithout}% of the other ${otherDays} logged days. This is a co-occurrence in your records, not a cause.`,
+    triggerHead: (name) => `Most-recorded trigger: ${name.toLowerCase()}`,
+    triggerDetail: (count, rest) => `${count} times · ${rest}`,
+    triggerNone: 'no other triggers logged',
+    topHead: (name) => `Most logged symptom: ${name.toLowerCase()}`,
+    topDetail: (count, avg) =>
+      `${count} entries${avg ? ` · average intensity ${avg}/5` : ''}`,
+  },
+  ko: {
+    loggingHead: (logged, days) => `${days}일 중 ${logged}일 기록`,
+    loggingDetail: (count, hot, sweat) =>
+      `증상 기록 ${count}건 · 열감 ${hot}회 · 야간 발한 ${sweat}회`,
+    timingHead: (slot, range) => `${slot}(${range})에 가장 많아요`,
+    timingDetail: (count, total) =>
+      `열감·야간 발한 ${total}건 중 ${count}건이 이 시간대에 기록됐습니다.`,
+    intensityEased: '낮아졌어요',
+    intensityRose: '높아졌어요',
+    intensitySteady: '비슷해요',
+    intensityHead: (dir) => `열감 강도는 ${dir}`,
+    intensityDetail: (later, laterDays, earlier, earlierDays, delta) =>
+      `최근 ${laterDays}일 평균 ${later}/5, 그 전 ${earlierDays}일 ${earlier}/5 (${delta}).`,
+    sleepPaired: '수면이 나쁜 날에 열감도 함께 기록됐어요',
+    sleepClose: '수면과 열감은 뚜렷한 차이가 없어요',
+    sleepOther: '수면 문제가 없는 날에 열감이 더 많았어요',
+    sleepDetail: (withHot, sleepDays, rateWith, rateWithout, otherDays) =>
+      `수면 증상을 기록한 ${sleepDays}일 중 ${withHot}일(${rateWith}%)에 열감·발한이 있었고, 그렇지 않은 ${otherDays}일은 ${rateWithout}%였습니다. 기록상 함께 나타난 비율일 뿐 원인을 뜻하지는 않습니다.`,
+    triggerHead: (name) => `${name}이(가) 가장 자주 함께 기록됐어요`,
+    triggerDetail: (count, rest) => `${count}회 · ${rest}`,
+    triggerNone: '다른 요인 기록 없음',
+    topHead: (name) => `가장 많이 기록한 증상: ${name}`,
+    topDetail: (count, avg) => `${count}회${avg ? ` · 평균 강도 ${avg}/5` : ''}`,
+  },
+  ja: {
+    loggingHead: (logged, days) => `${days}日中${logged}日記録`,
+    loggingDetail: (count, hot, sweat) =>
+      `症状の記録${count}件 · ほてり${hot}回 · 寝汗${sweat}回`,
+    timingHead: (slot, range) => `${slot}（${range}）に最も多く記録されています`,
+    timingDetail: (count, total) =>
+      `ほてり・寝汗${total}件のうち${count}件がこの時間帯に記録されました。`,
+    intensityEased: '下がりました',
+    intensityRose: '上がりました',
+    intensitySteady: 'ほぼ横ばいです',
+    intensityHead: (dir) => `ほてりの強さは${dir}`,
+    intensityDetail: (later, laterDays, earlier, earlierDays, delta) =>
+      `最近${laterDays}日の平均は${later}/5、その前の${earlierDays}日は${earlier}/5（${delta}）。`,
+    sleepPaired: '眠りが浅い日にほてりも記録されています',
+    sleepClose: '睡眠とほてりに大きな差は見られません',
+    sleepOther: '睡眠の症状がない日のほうがほてりが多く記録されています',
+    sleepDetail: (withHot, sleepDays, rateWith, rateWithout, otherDays) =>
+      `睡眠の症状を記録した${sleepDays}日のうち${withHot}日（${rateWith}%）にほてり・寝汗があり、そうでない${otherDays}日は${rateWithout}%でした。記録上同時に現れた割合で、原因を示すものではありません。`,
+    triggerHead: (name) => `${name}が最もよく一緒に記録されています`,
+    triggerDetail: (count, rest) => `${count}回 · ${rest}`,
+    triggerNone: 'ほかのきっかけの記録はありません',
+    topHead: (name) => `最も多い症状: ${name}`,
+    topDetail: (count, avg) => `${count}回${avg ? ` · 平均の強さ${avg}/5` : ''}`,
+  },
+  zh: {
+    loggingHead: (logged, days) => `${days} 天中已记录 ${logged} 天`,
+    loggingDetail: (count, hot, sweat) =>
+      `症状记录 ${count} 条 · 潮热 ${hot} 次 · 盗汗 ${sweat} 次`,
+    timingHead: (slot, range) => `最常出现在${slot}（${range}）`,
+    timingDetail: (count, total) =>
+      `${total} 条潮热和盗汗记录中，有 ${count} 条出现在这个时段。`,
+    intensityEased: '有所下降',
+    intensityRose: '有所上升',
+    intensitySteady: '基本持平',
+    intensityHead: (dir) => `潮热强度${dir}`,
+    intensityDetail: (later, laterDays, earlier, earlierDays, delta) =>
+      `最近 ${laterDays} 天平均 ${later}/5，此前 ${earlierDays} 天为 ${earlier}/5（${delta}）。`,
+    sleepPaired: '睡不好的日子也一起记录了潮热',
+    sleepClose: '睡眠与潮热没有明显差异',
+    sleepOther: '没有睡眠问题的日子潮热更多',
+    sleepDetail: (withHot, sleepDays, rateWith, rateWithout, otherDays) =>
+      `记录睡眠症状的 ${sleepDays} 天中有 ${withHot} 天（${rateWith}%）同时有潮热或盗汗，其余 ${otherDays} 天为 ${rateWithout}%。这只是记录上的同时出现，并不代表原因。`,
+    triggerHead: (name) => `最常同时记录的诱因：${name}`,
+    triggerDetail: (count, rest) => `${count} 次 · ${rest}`,
+    triggerNone: '没有其他诱因记录',
+    topHead: (name) => `记录最多的症状：${name}`,
+    topDetail: (count, avg) => `${count} 次${avg ? ` · 平均强度 ${avg}/5` : ''}`,
+  },
+};
+
 export function describeInsights(ins: Insights, lang: Lang): InsightLine[] {
-  const ko = lang === 'ko';
+  const p = PHRASES[lang] ?? PHRASES.en;
   const lines: InsightLine[] = [];
 
   lines.push({
     kind: 'logging',
-    headline: ko
-      ? `${ins.days}일 중 ${ins.loggedDays}일 기록`
-      : `${ins.loggedDays} of ${ins.days} days logged`,
-    detail: ko
-      ? `증상 기록 ${ins.totalCount}건 · 열감 ${ins.hotFlash}회 · 야간 발한 ${ins.nightSweat}회`
-      : `${ins.totalCount} symptom entries · ${ins.hotFlash} hot flashes · ${ins.nightSweat} night sweats`,
+    headline: p.loggingHead(ins.loggedDays, ins.days),
+    detail: p.loggingDetail(ins.totalCount, ins.hotFlash, ins.nightSweat),
   });
 
   if (ins.topSlot) {
     const slot = ins.topSlot.id;
     lines.push({
       kind: 'timing',
-      headline: ko
-        ? `${slotLabel('ko', slot)}(${slotRangeLabel('ko', slot)})에 가장 많아요`
-        : `Most often in the ${slotLabel('en', slot).toLowerCase()} (${slotRangeLabel('en', slot)})`,
-      detail: ko
-        ? `열감·야간 발한 ${ins.topSlot.total}건 중 ${ins.topSlot.count}건이 이 시간대에 기록됐습니다.`
-        : `${ins.topSlot.count} of ${ins.topSlot.total} hot flash and night sweat entries fell in this window.`,
+      headline: p.timingHead(slotLabel(lang, slot), slotRangeLabel(lang, slot)),
+      detail: p.timingDetail(ins.topSlot.count, ins.topSlot.total),
     });
   }
 
   if (ins.intensityTrend) {
     const trend = ins.intensityTrend;
     const dir =
-      trend.delta <= -0.5 ? (ko ? '낮아졌어요' : 'eased') : trend.delta >= 0.5 ? (ko ? '높아졌어요' : 'rose') : ko ? '비슷해요' : 'held steady';
+      trend.delta <= -0.5
+        ? p.intensityEased
+        : trend.delta >= 0.5
+          ? p.intensityRose
+          : p.intensitySteady;
     const sign = trend.delta > 0 ? '+' : '';
     lines.push({
       kind: 'intensity',
-      headline: ko ? `열감 강도는 ${dir}` : `Hot flash intensity ${dir}`,
-      detail: ko
-        ? `최근 ${Math.ceil(ins.days / 2)}일 평균 ${trend.later}/5, 그 전 ${Math.floor(ins.days / 2)}일 ${trend.earlier}/5 (${sign}${trend.delta}).`
-        : `Average ${trend.later}/5 in the last ${Math.ceil(ins.days / 2)} days vs ${trend.earlier}/5 in the ${Math.floor(ins.days / 2)} days before (${sign}${trend.delta}).`,
+      headline: p.intensityHead(dir),
+      detail: p.intensityDetail(
+        String(trend.later),
+        Math.ceil(ins.days / 2),
+        String(trend.earlier),
+        Math.floor(ins.days / 2),
+        `${sign}${trend.delta}`,
+      ),
     });
   }
 
@@ -241,47 +380,30 @@ export function describeInsights(ins: Insights, lang: Lang): InsightLine[] {
     const link = ins.sleepLink;
     const paired = link.rateWith - link.rateWithout >= 15;
     const close = Math.abs(link.rateWith - link.rateWithout) < 15;
-    const headline = ko
-      ? paired
-        ? '수면이 나쁜 날에 열감도 함께 기록됐어요'
-        : close
-          ? '수면과 열감은 뚜렷한 차이가 없어요'
-          : '수면 문제가 없는 날에 열감이 더 많았어요'
-      : paired
-        ? 'Hot flashes came with poor-sleep days'
-        : close
-          ? 'Sleep and hot flashes look similar'
-          : 'Hot flashes were more frequent on non-sleep days';
+    const headline = paired ? p.sleepPaired : close ? p.sleepClose : p.sleepOther;
     lines.push({
       kind: 'sleep',
       headline,
-      detail: ko
-        ? `수면 증상을 기록한 ${link.sleepDays}일 중 ${link.sleepDaysWithHot}일(${link.rateWith}%)에 열감·발한이 있었고, 그렇지 않은 ${link.otherDays}일은 ${link.rateWithout}%였습니다. 기록상 함께 나타난 비율일 뿐 원인을 뜻하지는 않습니다.`
-        : `${link.sleepDaysWithHot} of ${link.sleepDays} poor-sleep days (${link.rateWith}%) also had a hot flash or night sweat, vs ${link.rateWithout}% of the other ${link.otherDays} logged days. This is a co-occurrence in your records, not a cause.`,
+      detail: p.sleepDetail(
+        link.sleepDaysWithHot,
+        link.sleepDays,
+        link.rateWith,
+        link.rateWithout,
+        link.otherDays,
+      ),
     });
   }
 
   if (ins.topTriggers.length) {
     const top = ins.topTriggers[0];
+    const rest = ins.topTriggers
+      .slice(1)
+      .map((t) => `${triggerLabel(lang, t.id)} ${t.count}`)
+      .join(', ');
     lines.push({
       kind: 'trigger',
-      headline: ko
-        ? `${triggerLabel('ko', top.id)}이(가) 가장 자주 함께 기록됐어요`
-        : `Most-recorded trigger: ${triggerLabel('en', top.id).toLowerCase()}`,
-      detail: ko
-        ? `${top.count}회 · 이어서 ${ins.topTriggers
-            .slice(1)
-            .map((t) => `${triggerLabel('ko', t.id)} ${t.count}회`)
-            .join(', ') || '다른 요인 기록 없음'}`
-        : `${top.count} times${
-            ins.topTriggers.length > 1
-              ? ' · then ' +
-                ins.topTriggers
-                  .slice(1)
-                  .map((t) => `${triggerLabel('en', t.id).toLowerCase()} ${t.count}×`)
-                  .join(', ')
-              : ''
-          }`,
+      headline: p.triggerHead(triggerLabel(lang, top.id)),
+      detail: p.triggerDetail(top.count, rest || p.triggerNone),
     });
   }
 
@@ -289,12 +411,8 @@ export function describeInsights(ins: Insights, lang: Lang): InsightLine[] {
     const top = ins.topSymptoms[0];
     lines.push({
       kind: 'top',
-      headline: ko
-        ? `가장 많이 기록한 증상: ${symptomLabel('ko', top.id)}`
-        : `Most logged symptom: ${symptomLabel('en', top.id).toLowerCase()}`,
-      detail: ko
-        ? `${top.count}회${top.avgIntensity ? ` · 평균 강도 ${top.avgIntensity}/5` : ''}`
-        : `${top.count} entries${top.avgIntensity ? ` · average intensity ${top.avgIntensity}/5` : ''}`,
+      headline: p.topHead(symptomLabel(lang, top.id)),
+      detail: p.topDetail(top.count, top.avgIntensity),
     });
   }
 

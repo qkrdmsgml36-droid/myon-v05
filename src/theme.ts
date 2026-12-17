@@ -44,12 +44,21 @@ export const shadow = {
   elevation: 2,
 } as const;
 
+/** Locale tag for Intl — Korean, Japanese and Chinese each get their own format. */
+function intlOf(locale: string): string {
+  const low = (locale || '').toLowerCase();
+  if (low.startsWith('ko')) return 'ko-KR';
+  if (low.startsWith('ja')) return 'ja-JP';
+  if (low.startsWith('zh')) return 'zh-CN';
+  return 'en-US';
+}
+
 /** Localized number/date formatting helpers (Intl is available in Hermes/Expo Go). */
 export function formatDate(dateStr: string, locale: string): string {
   const d = new Date(dateStr + 'T12:00:00');
   if (Number.isNaN(d.getTime())) return dateStr;
   try {
-    return new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
+    return new Intl.DateTimeFormat(intlOf(locale), {
       month: 'short',
       day: 'numeric',
       weekday: 'short',
@@ -61,7 +70,7 @@ export function formatDate(dateStr: string, locale: string): string {
 
 export function formatLongDate(d: Date, locale: string): string {
   try {
-    return new Intl.DateTimeFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
+    return new Intl.DateTimeFormat(intlOf(locale), {
       month: 'long',
       day: 'numeric',
       weekday: 'long',
@@ -73,7 +82,7 @@ export function formatLongDate(d: Date, locale: string): string {
 
 export function formatPrice(amount: number, currency: 'USD' | 'KRW', locale: string): string {
   try {
-    return new Intl.NumberFormat(locale === 'ko' ? 'ko-KR' : 'en-US', {
+    return new Intl.NumberFormat(intlOf(locale), {
       style: 'currency',
       currency,
       maximumFractionDigits: currency === 'KRW' ? 0 : 2,

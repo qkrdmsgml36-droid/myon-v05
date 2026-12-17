@@ -28,13 +28,15 @@ export default class ErrorBoundary extends React.Component<
         <Text style={styles.body}>
           Your records are still saved on this device. Try opening this screen again.
           {'\n'}기록은 기기에 그대로 저장되어 있어요. 다시 열어 보세요.
+          {'\n'}記録は端末にそのまま保存されています。もう一度開いてみてください。
+          {'\n'}记录仍保存在此设备上，请再打开一次。
         </Text>
         <Pressable
           onPress={() => this.setState({ hasError: false })}
           style={styles.button}
           accessibilityRole="button"
         >
-          <Text style={styles.buttonText}>Try again · 다시 시도</Text>
+          <Text style={styles.buttonText}>Try again · 다시 시도 · 再試行 · 重试</Text>
         </Pressable>
       </View>
     );

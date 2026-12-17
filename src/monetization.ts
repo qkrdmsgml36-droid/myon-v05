@@ -58,6 +58,10 @@ export function savingsPercent(id: PlanId, amount: number, currency: 'USD' | 'KR
 }
 
 export function plansFor(lang: Lang): Plan[] {
+  // Korean store pricing is shown in KRW; every other language (English, Japanese,
+  // Chinese) shows the USD catalogue price until the store returns its own localized
+  // price (App Store Connect / Play Console set the JPY and CNY tiers, and the store
+  // adapter replaces this for a real build).
   const currency: 'USD' | 'KRW' = lang === 'ko' ? 'KRW' : 'USD';
   const amounts = currency === 'USD' ? USD : KRW;
   const ids: PlanId[] = ['annual', 'monthly', 'weekly'];

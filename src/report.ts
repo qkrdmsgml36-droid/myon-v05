@@ -118,18 +118,20 @@ export function buildReportHtml(data: Data, lang: Lang, days = 30): string {
  * same report opens in a new tab with a small print bar. Printing from Safari or
  * Chrome lets the reader save it as a PDF. Everything else stays the native path.
  */
-function openReportOnWeb(html: string, fileName: string): boolean {
+function openReportOnWeb(html: string, fileName: string, lang: Lang): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  const barLabel = translate(lang, 'report.printBar');
+  const barButton = translate(lang, 'report.print');
   const bar = `<div class="myon-webbar">
-    <span>${'\uC778\uC1C4\uD558\uB824\uBA74 \uC778\uC1C4\uB97C \uB204\uB974\uC138\uC694'} \u00b7 Tap Print to save as PDF</span>
-    <button type="button" onclick="window.print()">${'\uC778\uC1C4'} / Print</button>
+    <span>${escapeHtml(barLabel)}</span>
+    <button type="button" onclick="window.print()">${escapeHtml(barButton)}</button>
   </div>
   <style>
     .myon-webbar{position:sticky;top:0;z-index:9;display:flex;gap:10px;align-items:center;justify-content:space-between;
       padding:10px 14px;background:#527C6D;color:#fff;
-      font:600 13px/1.4 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",Roboto,sans-serif}
+      font:600 13px/1.4 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Hiragino Sans","Microsoft YaHei","Malgun Gothic",Roboto,sans-serif}
     .myon-webbar button{border:0;border-radius:10px;padding:8px 14px;background:#FAF9F5;color:#3F6154;
-      font:700 13px/1.2 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",Roboto,sans-serif;cursor:pointer}
+      font:700 13px/1.2 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Hiragino Sans","Microsoft YaHei","Malgun Gothic",Roboto,sans-serif;cursor:pointer}
     @media print{.myon-webbar{display:none}}
   </style>`;
   const doc = html.replace(/<body([^>]*)>/i, `<body$1>${bar}`);
@@ -157,8 +159,8 @@ function openReportOnWeb(html: string, fileName: string): boolean {
   }
 }
 
-async function sharePdf(html: string, fileName: string): Promise<boolean> {
-  if (Platform.OS === 'web') return openReportOnWeb(html, fileName);
+async function sharePdf(html: string, fileName: string, lang: Lang): Promise<boolean> {
+  if (Platform.OS === 'web') return openReportOnWeb(html, fileName, lang);
   try {
     const { uri } = await Print.printToFileAsync({ html });
     const folder = FileSystem.cacheDirectory;
@@ -176,7 +178,7 @@ async function sharePdf(html: string, fileName: string): Promise<boolean> {
 }
 
 export async function exportReport(data: Data, lang: Lang, days = 30): Promise<boolean> {
-  return sharePdf(buildReportHtml(data, lang, days), `myon-report-${today()}.pdf`);
+  return sharePdf(buildReportHtml(data, lang, days), `myon-report-${today()}.pdf`, lang);
 }
 
 /**
@@ -187,15 +189,17 @@ export async function exportDoctorReport(data: Data, lang: Lang, days = 30): Pro
   return sharePdf(
     buildDoctorReportHtml(data, lang, days),
     `myon-doctor-summary-${days}d-${today()}.pdf`,
+    lang,
   );
 }
 
 /** Free preview: a real PDF built from demo records, clearly marked SAMPLE. */
 export async function exportSampleDoctorReport(lang: Lang, days = 30): Promise<boolean> {
-  const sample = buildSampleData();
+  const sample = buildSampleData(today(), lang);
   return sharePdf(
     buildDoctorReportHtml(sample, lang, days, { sample: true }),
     `myon-doctor-summary-sample.pdf`,
+    lang,
   );
 }
 
@@ -258,5 +262,5 @@ export async function exportLookbook(data: Data, lang: Lang): Promise<boolean> {
     ${blocks.join('') || `<div class="sub">${escapeHtml(t(lang, 'daily.empty'))}</div>`}
   </body></html>`;
 
-  return sharePdf(html, `myon-lookbook-${today()}.pdf`);
+  return sharePdf(html, `myon-lookbook-${today()}.pdf`, lang);
 }

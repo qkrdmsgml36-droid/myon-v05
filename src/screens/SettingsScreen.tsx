@@ -33,7 +33,7 @@ import type { MenoStage } from '../menopause';
 import { trialDaysLeft, inTrial } from '../monetization';
 import { C } from '../theme';
 
-const APP_VERSION = '0.6.0';
+const APP_VERSION = '0.7.0';
 
 export default function SettingsScreen() {
   const {
@@ -158,6 +158,8 @@ export default function SettingsScreen() {
     { value: 'auto', label: t('settings.languageAuto') },
     { value: 'en', label: t('settings.languageEn') },
     { value: 'ko', label: t('settings.languageKo') },
+    { value: 'ja', label: t('settings.languageJa') },
+    { value: 'zh', label: t('settings.languageZh') },
   ];
 
   return (

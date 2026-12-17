@@ -243,7 +243,11 @@ export function migrate(raw: unknown): Data {
           : 5,
       goalWeight: typeof settings.goalWeight === 'string' ? settings.goalWeight : '',
       locale:
-        settings.locale === 'ko' || settings.locale === 'en' || settings.locale === 'auto'
+        settings.locale === 'ko' ||
+        settings.locale === 'en' ||
+        settings.locale === 'ja' ||
+        settings.locale === 'zh' ||
+        settings.locale === 'auto'
           ? settings.locale
           : 'auto',
       proPreview: settings.proPreview === true,

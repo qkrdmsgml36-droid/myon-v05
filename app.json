@@ -3,7 +3,7 @@
     "name": "MYON: Midlife Daily Care",
     "slug": "myon",
     "scheme": "myon",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
@@ -48,6 +48,7 @@
     "extra": {
       "myon": {
         "localeDefault": "en",
+        "supportedLocales": ["en", "ko", "ja", "zh-Hans"],
         "homepage": "https://qkrdmsgml36-droid.github.io/myon-v05/",
         "asoKeywords": [
           "perimenopause tracker",
@@ -61,7 +62,7 @@
         ],
         "subtitleIos": "Perimenopause & hot flash log",
         "shortDescriptionAndroid": "Perimenopause & hot flash tracker with a doctor PDF report. Private, on-device.",
-        "promoText": "New in 0.6: 30 menopause symptoms, 7/30-day pattern insights and a 1–2 page doctor visit summary PDF."
+        "promoText": "New in 0.7: the whole app, including the doctor visit summary PDF, now speaks English, Korean, Japanese and Chinese."
       }
     },
     "web": {

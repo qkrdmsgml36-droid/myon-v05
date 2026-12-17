@@ -1,9 +1,13 @@
-# MYON: Midlife Daily Care — v0.6
+# MYON: Midlife Daily Care — v0.7
 
-갱년기·미들라이프 데일리 케어 앱 **마이온**의 v0.6 **갱년기 특화** 버전입니다.
-v0.5(5탭·i18n·페이월) 위에 ① 증상 30종 카탈로그, ② 규칙 기반 7/30일 패턴 인사이트,
-③ 병원 제출용 1~2페이지 PDF(Doctor Visit Summary)를 얹었습니다. 서버·유료 API 없이
-전부 기기 안에서 계산·생성합니다.
+갱년기·미들라이프 데일리 케어 앱 **마이온**의 v0.7입니다.
+v0.6(갱년기 특화·병원용 PDF) 위에 **일본어(日本語)·중국어(中文簡体)를 추가**해
+영어·한국어·일본어·중국어 **4개 언어**를 지원합니다. 화면 문구뿐 아니라 증상 30종·유발요인·시간대·단계,
+패턴 인사이트 문장, 병원 상담용 PDF까지 4개 언어로 나옵니다. 서버·유료 API 없이 전부 기기 안에서 동작합니다.
+
+> v0.7 요약: `src/i18n.ja.ts`·`src/i18n.zh.ts` (사전), `src/menopause.ts`(4개 언어 카탈로그),
+> `src/insights.ts`·`src/doctorReport.ts`(언어별 문장), 설정 > 언어에 日本語/中文 추가,
+> 언어 선택은 기기 저장소(`mayon_native_v1` → `settings.locale`)에 남아 다시 열어도 유지됩니다.
 
 <br/>
 
@@ -47,38 +51,58 @@ app/
   index.tsx            6탭 셸 (Home/Care/Symptoms/Log/Daily/Settings)
 src/
   i18n.ts              en/ko 사전 + 기기 언어 감지 + 응급번호 현지화
-  store.ts             데이터 모델 v3(증상 로그 추가), .bak 안전장치, v2→v3 마이그레이션 (키 mayon_native_v1 유지)
-  menopause.ts         갱년기 증상 30종·유발요인·시간대·단계 정적 카탈로그 (영/한)
-  insights.ts          규칙 기반 7/30일 패턴 계산 + 문장 생성 (서버·API 0원)
-  doctorReport.ts      병원 제출용 요약 HTML 생성기 (순수 함수) + 샘플 데이터
+  i18n.ja.ts           日本語 사전 (en과 같은 키 375+개)
+  i18n.zh.ts           中文(简) 사전 (en과 같은 키 375+개)
+  store.ts             데이터 모델 v3(증상 로그 추가), .bak 안전장치, v2→v3 마이그레이션 (키 mayon_native_v1 유지, locale en/ko/ja/zh 허용)
+  menopause.ts         갱년기 증상 30종·유발요인·시간대·단계 정적 카탈로그 (영/한/일/중)
+  insights.ts          규칙 기반 7/30일 패턴 계산 + 언어별 문장 생성 (서버·API 0원)
+  doctorReport.ts      병원 제출용 요약 HTML 생성기 (순수 함수, 언어별 라벨·문장) + 샘플 데이터
   monetization.ts      플랜·엔타이틀먼트·체험·광고 정책 (UI가 닿는 유일한 결제 계층)
   monetization.config.ts  스토어 키/광고단위 (여기만 채우면 됨)
   PaywallModal.tsx     주간/월간/연간 + 7일 체험 + 67% 앵커링
   AdSlot.tsx           Home/Symptoms/Log/Daily 전용 배너 (Care·호흡·응급은 타입에서 차단)
   report.ts            PDF 내보내기(요약·룩북·의사용) — expo-print + expo-sharing
-  notifications.ts     복약·호흡·체험종료 알림 (양언어)
+  notifications.ts     복약·호흡·체험종료 알림 (4개 언어)
   AppProviders.tsx     데이터·언어·Pro 상태·페이월 단일 컨텍스트
   components/          ui.tsx(카드/버튼/칩/세그먼트), TabBar, ErrorBoundary
   screens/             HomeScreen, CareScreen, SymptomScreen, LogScreen, DailyScreen, SettingsScreen
   providers/           storeAdapters.ts + revenuecat.ts.example + admob.ts.example
 tools/
-  preview.ts           PDF HTML을 Node에서 생성·검증하는 오프라인 체크
-  pdf-check.sh         tsc 컴파일 + 검사 22항목 + out/*.html 생성
+  preview.ts           PDF HTML을 Node에서 생성·검증하는 오프라인 체크 (4개 언어 사전·카탈로그 포함)
+  pdf-check.sh         tsc 컴파일 + 검사 55항목 + out/*.html 생성
   build-web.sh         expo export --platform web → docs/app/ (PWA)
   build-web.py         내보낸 HTML에 PWA 메타·매니페스트·아이콘 입히기
+  run-e2e.sh           로컬 HTTP 서버 + 390×844 브라우저로 4개 언어 검증
+  i18n-e2e.py          언어 전환·저장·새로고침 유지·콘솔 에러 0건 체크
+  compose-preview.py   언어별 스크린샷을 한 장의 미리보기 PNG로 합치기
 web/                   index.template.html, manifest.webmanifest, icons/, make-icons.py
 ```
+
+### 4개 언어 (v0.7)
+
+| 항목 | 값 |
+|---|---|
+| 언어 | English / 한국어 / 日本語 / 中文(简体) |
+| 선택 | 설정 > 언어 (기기 언어 따르기 = Auto) |
+| 저장 | `mayon_native_v1` → `settings.locale` (`auto`/`en`/`ko`/`ja`/`zh`) · 웹에서는 브라우저 localStorage |
+| 번역 범위 | 6탭 전체 문구·버튼·푸시 문구, 증상 30종·분류 5·유발요인 12·시간대 4·단계 4, 인사이트 문장, 병원용 PDF(라벨·표·문장·면책), 응급번호 |
+| 키 개수 | 언어당 380개 (`src/i18n.ts` en 기준, ja/zh는 `Dict` 타입으로 강제) |
+
+- 사전은 언어별 파일로 나눴습니다(`i18n.ja.ts`, `i18n.zh.ts`). `Dict` 타입이라 키가 하나라도 빠지면 `tsc`가 실패합니다.
+- 의료 문구는 직역하지 않고 그 언어의 통상 용어로 다시 썼습니다(ja ほてり·寝汗·閉経移行期 / zh 潮热·盗汗·围绝经期).
+- 병원용 PDF는 4개 언어 모두 2페이지 이내로 유지되며, 면책 문구는 언어별로 반드시 포함됩니다.
+- 가격은 ko=₩, 그 외=$ 표기입니다. 스토어 빌드에서는 App Store/Play의 실제 현지 가격이 덮어씁니다.
 
 ## 4. 6탭
 
 | 탭 | 내용 |
 |---|---|
 | **Home** | 인사·날짜, 다음 생리 D-day(참고용), 오늘의 케어 3체크(호흡·복약·안부), 열감/밤중 깨짐/기분 기복 원탭 기록(증상 로그로 저장), 다음 병원 일정, 최근 기록 3개, 오늘의 룩, 무료 배너, 하단 광고 |
-| **Care** | `Breath / Meds / Safety` 세그먼트 — 호흡 타이머(4-7-8·박스·6-0-6), Pro 사운드 팩 잠금 미리보기, 복약 알림(무료 2개 / Pro 무제한·이름 숨김·7일 순응도), 응급 119·112 / 911·988, 안심 연락처(무료 1명) — **광고 없음** |
+| **Care** | `Breath / Meds / Safety` 세그먼트 — 호흡 타이머(4-7-8·박스·6-0-6), Pro 사운드 팩 잠금 미리보기, 복약 알림(무료 2개 / Pro 무제한·이름 숨김·7일 순응도), 응급번호(ko 119·112 / ja 119·110 / zh 120·110 / en 911·988), 안심 연락처(무료 1명) — **광고 없음** |
 | **Symptoms** | 30종 증상 카탈로그 기록(분류→증상→강도 1~5→유발요인→시간→메모), 오늘 기록 목록(탭하면 수정), 7/30일 규칙 기반 인사이트(가장 잦은 시간대·강도 추이·수면 동반율·상위 유발요인), 시간대 막대, **병원 상담용 PDF**(30/90일, 샘플 미리보기 무료·전체 내보내기 Pro) |
 | **Log** | 7일/30일/전체 필터, 7일 막대 추이, 8종 기록 추가 시트, 날짜별 타임라인·삭제, 병원 상담용 요약으로 가는 카드 |
 | **Daily** | 사진 촬영/앨범, 스타일·태그·한마디, 무료 월 10장 / Pro 무제한, 3열 그리드, 룩북 PDF(Pro), 제휴 고지 |
-| **Settings** | 언어 Auto/English/한국어, 갱년기 단계(선택, PDF에 한 줄), 구독 상태·복원·관리, Pro 미리보기 토글, JSON 백업/복원(v3), 전체 삭제, 약관·의료 고지, 버전 |
+| **Settings** | 언어 Auto/English/한국어/日本語/中文, 갱년기 단계(선택, PDF에 한 줄), 구독 상태·복원·관리, Pro 미리보기 토글, JSON 백업/복원(v3), 전체 삭제, 약관·의료 고지, 버전 |
 
 ## 5. 무료 vs Pro
 
